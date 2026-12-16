@@ -6,7 +6,8 @@ line). People with a ChatGPT plan can then run Freefall without an API key.
 
 What Freefall does and does not do here:
 
-- It finds `codex` in the usual install folders, then absolute PATH folders
+- On Windows it checks the signed CLI and registered app, never PATH.
+- On POSIX it finds `codex` in the usual install folders, then absolute PATH folders
   (never empty, relative or current-folder entries), or takes an absolute
   `codex_bin` / FREEFALL_CODEX_BIN. The file and its folder must be owned by
   root or the user and not writable by others. It never installs or downloads
@@ -41,6 +42,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from collections import deque
 from glob import glob
 from pathlib import Path
@@ -150,7 +152,9 @@ def _candidate_dirs(home: Path) -> list[str]:
 
 
 def ownership_issue() -> str | None:
-    """Windows needs a native ownership check before we can trust a CLI."""
+    """Codex uses native file and signer checks on Windows."""
+    if sys.platform == "win32":
+        return None
     if not hasattr(os, "getuid"):
         return (
             "Freefall could not find a trusted Codex CLI because file ownership checks "
@@ -161,7 +165,7 @@ def ownership_issue() -> str | None:
 
 def _safe_owner(path: Path) -> bool:
     """Owned by root or this user, not writable by others (or by a group that is not wheel/admin)."""
-    if ownership_issue():
+    if sys.platform == "win32" or ownership_issue():
         return False
     try:
         st = path.stat()
@@ -209,14 +213,18 @@ def find_codex(config: Any = None, env: dict[str, str] | None = None, home: Path
 
     An explicit `codex_bin` / FREEFALL_CODEX_BIN must be an absolute path to
     a trusted executable, and nothing else is tried. Otherwise the usual install
-    folders come first, then absolute PATH folders (empty, relative and
-    current-folder entries are skipped). Every candidate must pass
-    `trusted_executable`. Callers keep the returned path and use it for every
+    folders come first. Windows only uses native trusted locations. On POSIX
+    also check absolute PATH folders (empty, relative and
+    current-folder entries are skipped). Callers keep the verified path for every
     Codex command they run."""
     if ownership_issue():
         return None
     env = os.environ if env is None else env
     explicit = (getattr(config, "codex_bin", "") or env.get("FREEFALL_CODEX_BIN") or "").strip()
+    if sys.platform == "win32":
+        from .windows_codex import find
+
+        return find(explicit, home or Path.home())
     if explicit:
         p = os.path.expanduser(explicit)
         return trusted_executable(p) if os.path.isabs(p) else None
@@ -261,6 +269,10 @@ def child_env(codex: str, env: dict[str, str] | None = None, home: Path | None =
     `codex` was found, where it really lives (an npm install runs
     `#!/usr/bin/env node`), the usual install folders and the system ones."""
     env = os.environ if env is None else env
+    if sys.platform == "win32":
+        from .windows_codex import windows_env
+
+        return windows_env(codex, env)
     out = {k: v for k, v in env.items() if k in _ENV_KEEP or k.startswith("LC_")}
     folders = [
         os.path.dirname(codex),
@@ -284,28 +296,39 @@ def _run(argv: list[str], timeout: float = 15) -> subprocess.CompletedProcess | 
             argv,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             stdin=subprocess.DEVNULL,
             env=child_env(argv[0]),
             cwd=str(Path.home()),
         )
+    except subprocess.TimeoutExpired as exc:
+        if argv[1:] == ["login", "status"]:
+            raise
+        raise ProviderError("Codex CLI startup check timed out") from exc
     except (OSError, subprocess.SubprocessError):
         return None
 
 
 def login_status(codex: str, run: Callable[..., Any] = _run) -> str:
-    """ "chatgpt", "api-key", "signed-out" or "unknown". Runs `codex login status`
+    """ "chatgpt", "api-key", "signed-out", "timeout" or "unknown". Runs `codex login status`
     and classifies its words; the output itself is never returned or printed."""
-    r = run([codex, "login", "status"])
+    try:
+        r = run([codex, "login", "status"])
+    except subprocess.TimeoutExpired:
+        return "timeout"
     if r is None:
         return "unknown"
     text = f"{r.stdout or ''}\n{r.stderr or ''}".lower()
-    if r.returncode != 0 or "not logged in" in text:
+    if "not logged in" in text:
         return "signed-out"
-    if "chatgpt" in text:
-        return "chatgpt"
+    if r.returncode != 0:
+        return "unknown"
     if "api key" in text:
         return "api-key"
+    if "chatgpt" in text:
+        return "chatgpt"
     return "unknown"
 
 
@@ -465,7 +488,8 @@ class ProcessTransport(Transport):
     async def _drain_stderr(self) -> None:
         assert self.proc and self.proc.stderr
         while line := await self.proc.stderr.readline():
-            self._err.append(line.decode("utf-8", "replace").rstrip())
+            if sys.platform != "win32":
+                self._err.append(line.decode("utf-8", "replace").rstrip())
 
     def stderr_tail(self) -> str:
         return " | ".join(list(self._err)[-3:])[-400:]
@@ -542,14 +566,25 @@ class CodexClient:
             timeout=30,
         )
         await self.t.send({"method": "initialized"})
-        acct = await self.request("account/read", {}, timeout=30)
-        self.account = acct.get("account") if isinstance(acct, dict) else None
+        acct = await self.request("account/read", {"refreshToken": False}, timeout=30)
+        account = acct.get("account") if isinstance(acct, dict) else None
+        if account is not None:
+            if not isinstance(account, dict) or account.get("type") != "chatgpt":
+                raise ProviderError(f"Codex requires a ChatGPT account for this provider. {SIGN_IN_HINT}")
+            self.account = {"type": "chatgpt"}
 
     async def _read_loop(self) -> None:
         try:
             while (msg := await self.t.recv()) is not None:
                 if "method" in msg:
-                    tid = (msg.get("params") or {}).get("threadId") if isinstance(msg.get("params"), dict) else None
+                    params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+                    if msg["method"] == "account/updated" and params.get("authMode") != "chatgpt":
+                        # Do not reuse a warm process after sign-out or a switch to API billing.
+                        self.account = None
+                        self.closed = True
+                        await self.t.close()
+                        return
+                    tid = params.get("threadId")
                     q = self._threads.get(tid) if tid else None
                     if q is not None:
                         q.put_nowait(msg)
@@ -594,6 +629,8 @@ class CodexClient:
             raise ProviderError(f"the Codex CLI did not answer {method} in {timeout:.0f} s") from exc
         if "error" in msg:
             err = msg["error"] if isinstance(msg["error"], dict) else {}
+            if method in ("account/read", "initialize") or sys.platform == "win32":
+                raise ProviderError(f"Codex {method} failed")
             raise ProviderError(f"Codex {method} failed: {str(err.get('message') or 'error')[:200]}")
         return msg.get("result")
 
@@ -697,6 +734,14 @@ def build_input(messages: Sequence[Message], images: Sequence[Frame]) -> tuple[s
     return TOOL_PREAMBLE + system, items
 
 
+def _turn_error(label: str, err: dict) -> ProviderError:
+    if err.get("codexErrorInfo") == "usageLimitExceeded":
+        return ProviderError("ChatGPT plan usage limit reached")
+    if sys.platform == "win32":
+        return ProviderError(label)
+    return ProviderError(f"{label}: {str(err.get('message') or 'unknown')[:200]}")
+
+
 class ChatGPTProvider:
     """Plans with the user's ChatGPT plan through their own Codex CLI."""
 
@@ -738,6 +783,7 @@ class ChatGPTProvider:
             Path(self.workdir).mkdir(mode=0o700, parents=True, exist_ok=True)
         client = await shared_client(argv, self.workdir, self._factory)
         if not client.account:
+            await client.close()
             raise ProviderError(f"the Codex CLI is not signed in. {SIGN_IN_HINT}")
         return client
 
@@ -862,7 +908,7 @@ class ChatGPTProvider:
                     self.timing.output_tokens = last.get("outputTokens", self.timing.output_tokens)
                 elif method == "error" and not params.get("willRetry"):
                     err = params.get("error") or {}
-                    raise ProviderError(f"Codex error: {str(err.get('message') or 'unknown')[:200]}")
+                    raise _turn_error("Codex error", err)
                 elif method == "error":
                     # Codex retries the request but continues the reply: a
                     # tool call it finished was saved before it ran, so the
@@ -877,7 +923,7 @@ class ChatGPTProvider:
                     t = params.get("turn") or {}
                     if t.get("status") == "failed":
                         err = t.get("error") or {}
-                        raise ProviderError(f"Codex turn failed: {str(err.get('message') or 'unknown')[:200]}")
+                        raise _turn_error("Codex turn failed", err)
                     break
             if not sent_lines and "".join(text).strip():
                 # The model wrote its lines as chat text: the parser and the

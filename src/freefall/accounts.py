@@ -109,7 +109,7 @@ _CONFIG_VARS = ("CLAUDE_CONFIG_DIR",)  # where a CLI keeps its own settings; nev
 
 def find(cli: AgentCLI, env: dict[str, str] | None = None, home: Path | None = None) -> str | None:
     """Absolute path to a trusted `cli.binary`, or None. Looks only; never installs."""
-    if chatgpt.ownership_issue():
+    if chatgpt.ownership_issue() or (os.name == "nt" and cli.id != "codex"):
         return None
     env = os.environ if env is None else env
     if cli.id == "codex":
@@ -167,7 +167,8 @@ def check(cli: AgentCLI, env: dict[str, str] | None = None, home: Path | None = 
     if not exe:
         return MISSING
     child = chatgpt.child_env(exe, env, home)
-    child.update({k: env[k] for k in _CONFIG_VARS if k in env})
+    if cli.id != "codex":
+        child.update({k: env[k] for k in _CONFIG_VARS if k in env})
     r = run_status([exe, *cli.args], child, str(home), timeout)
     if r is None:
         return TIMED_OUT

@@ -9,6 +9,7 @@ import asyncio
 import json
 import os
 import stat
+import subprocess
 import sys
 from io import BytesIO
 from pathlib import Path
@@ -31,16 +32,21 @@ from freefall.types import Frame
 STUB = Path(__file__).with_name("codex_stub.py")
 MSGS = [Message("system", "SYSTEM PROMPT"), Message("user", "Task: open a new Safari tab")]
 FRAME = Frame(b"\xff\xd8jpeg", 64, 40, 0.0)
-# Trusting a Codex rests on POSIX owners and mode bits; on Windows none is
-# trusted (test_doctor_without_posix_ownership_checks), and the stub runs by shebang.
-posix_only = pytest.mark.skipif(sys.platform == "win32", reason="no Codex is trusted on Windows yet")
+# POSIX fixtures use mode bits and executable shebangs. Windows has native checks below.
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="requires POSIX permissions or a shebang stub")
 
 
 @pytest.fixture(autouse=True)
-def _ignore_real_codex_install(monkeypatch):
+def _ignore_real_codex_install(monkeypatch, tmp_path):
     """Tests pass a fake home. Keep the real system install folders (such as
     /opt/homebrew/bin) out of the search, or a machine that has Codex
     installed finds it and tests that expect "not found" fail."""
+    if sys.platform == "win32":
+        from freefall.providers import windows_codex
+
+        monkeypatch.setattr(windows_codex, "_package_root", lambda: None)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        monkeypatch.delenv("FREEFALL_CODEX_BIN", raising=False)
     real = chatgpt._candidate_dirs
     monkeypatch.setattr(chatgpt, "_candidate_dirs", lambda home: [d for d in real(home) if d.startswith(str(home))])
 
@@ -51,7 +57,7 @@ def codex(tmp_path, monkeypatch):
     Codex a trimmed environment, so the stub's settings travel in a file the
     wrapper loads, not in environment variables."""
     if sys.platform == "win32":
-        pytest.skip("no Codex is trusted on Windows yet")
+        pytest.skip("requires POSIX permissions or a shebang stub")
     exe = tmp_path / "bin" / "codex"
     exe.parent.mkdir()
     settings = tmp_path / "stub-settings.json"
@@ -119,7 +125,8 @@ def unexpected_status(_):
 
 
 def test_doctor_without_posix_ownership_checks(tmp_path, monkeypatch):
-    """Windows has no getuid. Neither discovery nor an explicit path can establish trust."""
+    """An unknown platform with no native check must refuse all paths."""
+    monkeypatch.setattr(sys, "platform", "unsupported")
     exe = make_exe(tmp_path / "bin/codex")
     monkeypatch.delattr(os, "getuid", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
@@ -808,3 +815,197 @@ def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(codex):
         f"\nDONE CHECK: {len(cmds)} dry-run command(s) {[c['line'] for c in cmds]}, "
         f"{len(safety)} safety check(s) allow, final state {final['state']}"
     )
+
+
+windows_only = pytest.mark.skipif(sys.platform != "win32", reason="native Windows Codex integration")
+
+
+@windows_only
+def test_windows_only_trusted_locations(tmp_path, monkeypatch):
+    from freefall import accounts
+    from freefall.providers import windows_codex as win
+
+    planted = make_exe(tmp_path / "shadow/codex.exe")
+    monkeypatch.chdir(planted.parent)
+    assert chatgpt.find_codex(env={"PATH": str(planted.parent)}) is None
+    assert not win._signed_by_openai(planted)
+    assert not win._signed_by_openai(Path(win.win32api.GetSystemDirectory()) / "where.exe")
+    assert not chatgpt.find_codex(env={"FREEFALL_CODEX_BIN": str(planted)})
+    good = tmp_path / "AppData/Local/Programs/OpenAI/Codex/bin/codex.exe"
+    monkeypatch.setattr(win, "_trusted", lambda path, package: path == good)
+    assert chatgpt.find_codex(env={"PATH": str(planted.parent)}) == str(good)
+    assert not chatgpt.find_codex(env={"FREEFALL_CODEX_BIN": "codex.exe"})
+    assert accounts.find(accounts.CLIS[0]) == str(good)
+    assert all(accounts.find(c) is None for c in accounts.CLIS[1:])
+
+
+@windows_only
+def test_windows_permissions_and_reparse_checks(tmp_path, monkeypatch):
+    from freefall.providers import windows_codex as win
+
+    exe = make_exe(tmp_path / "bin/codex.exe")
+    monkeypatch.setattr(win, "_signed_by_openai", lambda path: True)
+    monkeypatch.setattr(win, "_protected", lambda node, owners, mask: node != exe.parent or not mask & 0x40)
+    assert not win._trusted(exe, None)
+    monkeypatch.setattr(win, "_protected", lambda *args: True)
+    assert win._trusted(exe, None)
+    original = Path.lstat
+    monkeypatch.setattr(Path, "lstat", lambda p: SimpleNamespace(st_file_attributes=0x400) if p == exe else original(p))
+    assert not win._trusted(exe, None)
+
+
+@windows_only
+def test_windows_discovery_uses_package_only_after_checks(tmp_path, monkeypatch):
+    from freefall.providers import windows_codex as win
+
+    package = tmp_path / "registered"
+    monkeypatch.setattr(win, "_package_root", lambda: package)
+    monkeypatch.setattr(
+        win, "_trusted", lambda path, root: root == package and path == package / "app/resources/codex.exe"
+    )
+    assert win.find("", tmp_path) == str(package / "app/resources/codex.exe")
+    assert win.find("bad.exe", tmp_path) is None
+
+
+@windows_only
+def test_windows_child_environment(tmp_path):
+    from freefall.providers import windows_codex as win
+
+    exe = str(tmp_path / "bin/codex.exe")
+    env = dict.fromkeys(["OPENAI_API_KEY", "CODEX_HOME", "PYTHONPATH", "SYSTEMROOT", "Path"], "untrusted")
+    env.update(UserProfile=str(tmp_path), TEMP=str(tmp_path))
+    child = chatgpt.child_env(exe, env)
+    assert child["USERPROFILE"] == child["TEMP"] == str(tmp_path)
+    assert child["PATH"].split(";") == [str(tmp_path / "bin"), win.win32api.GetSystemDirectory()]
+    assert "untrusted" not in child.values()
+
+
+@windows_only
+@pytest.mark.parametrize("state", ["signed-out", "api-key", "chatgpt", "unknown", "timeout"])
+def test_windows_status_never_opens_browser(state, monkeypatch, capsys):
+    from freefall import cli
+    from freefall.providers import windows_codex as win
+
+    monkeypatch.setattr(chatgpt, "find_codex", lambda: "codex.exe")
+    monkeypatch.setattr(chatgpt, "login_status", lambda exe: state)
+    monkeypatch.setattr(win, "login", lambda *args: pytest.fail("unexpected login"))
+    assert cli.main(["codex-login", "--status"]) == int(state != "chatgpt")
+    if state != "signed-out":
+        assert cli.main(["codex-login"]) == int(state != "chatgpt")
+    assert "codex.exe" not in capsys.readouterr().out
+
+
+@windows_only
+@pytest.mark.parametrize("after", ["api-key", "chatgpt", "signed-out"])
+def test_windows_explicit_sign_in_rechecks_account(monkeypatch, after):
+    from freefall import cli
+    from freefall.providers import windows_codex as win
+
+    states = iter(["signed-out", after])
+    monkeypatch.setattr(chatgpt, "find_codex", lambda: "codex.exe")
+    monkeypatch.setattr(chatgpt, "login_status", lambda exe: next(states))
+    monkeypatch.setattr(win, "login", lambda *args: "ok")
+    assert cli.main(["codex-login"]) == int(after != "chatgpt")
+
+
+@windows_only
+@pytest.mark.parametrize("cancel", [False, True])
+def test_windows_login_reaps_child(monkeypatch, tmp_path, cancel):
+    from unittest.mock import Mock
+    from freefall.providers import windows_codex as win
+
+    exe = str(tmp_path / "codex.exe")
+    proc = Mock()
+    proc.poll.return_value = None
+    proc.wait.side_effect = [KeyboardInterrupt() if cancel else subprocess.TimeoutExpired(exe, 1), 0]
+    popen = Mock(return_value=proc)
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    assert win.login(exe, {}, 1) == ("cancelled" if cancel else "timeout")
+    assert popen.call_args.args == ([exe, "login"],)
+    assert popen.call_args.kwargs["shell"] is False
+    assert not Path(popen.call_args.kwargs["cwd"]).exists()
+    proc.kill.assert_called_once()
+    assert proc.wait.call_count == 2
+
+
+@pytest.mark.parametrize("account", [None, {"type": "apiKey"}, {"type": "other"}, {}, "unexpected"])
+def test_account_read_blocks_non_chatgpt_before_thread(account):
+    async def go():
+        class AccountTransport(MemoryTransport):
+            async def send(self, msg):
+                await super().send(msg)
+                if "id" in msg:
+                    results = {
+                        "initialize": {},
+                        "account/read": {"account": account},
+                        "mcpServerStatus/list": {"data": []},
+                    }
+                    await self.from_codex.put({"id": msg["id"], "result": results[msg["method"]]})
+
+        t = AccountTransport()
+        p = chatgpt.ChatGPTProvider("", argv=["codex", "app-server"], transport_factory=lambda *args: t)
+        try:
+            with pytest.raises(ProviderError, match="ChatGPT|not signed in"):
+                await p.warm()
+            assert t.sent[2]["params"] == {"refreshToken": False}
+            assert not any(m.get("method") == "thread/start" for m in t.sent)
+        finally:
+            await chatgpt.close_all()
+
+    asyncio.run(go())
+
+
+def test_timeout_and_quota_are_distinct():
+    def timeout(argv):
+        raise subprocess.TimeoutExpired(argv, 1)
+
+    assert chatgpt.login_status("codex", timeout) == "timeout"
+    assert "usage limit" in str(chatgpt._turn_error("failed", {"codexErrorInfo": "usageLimitExceeded"}))
+
+
+@windows_only
+def test_windows_native_acl_denies_foreign_writes_and_missing_acl(tmp_path, monkeypatch):
+    from freefall.providers import windows_codex as win
+
+    sec = win.sec
+    owner = sec.ConvertStringSidToSid("S-1-5-18")
+    other = sec.ConvertStringSidToSid("S-1-1-0")
+    sd = sec.SECURITY_DESCRIPTOR()
+    sd.SetSecurityDescriptorOwner(owner, False)
+    monkeypatch.setattr(sec, "GetNamedSecurityInfo", lambda *args: sd)
+    sd.SetSecurityDescriptorDacl(True, None, False)
+    assert not win._protected(tmp_path, [owner], win._REPLACE)
+    acl = sec.ACL()
+    acl.AddAccessAllowedAce(sec.ACL_REVISION, 0x1200A9, other)
+    sd.SetSecurityDescriptorDacl(True, acl, False)
+    assert win._protected(tmp_path, [owner], win._REPLACE)
+    assert not win._protected(tmp_path, [other], win._REPLACE)
+    acl.AddAccessAllowedAce(sec.ACL_REVISION, 0x40, other)  # FILE_DELETE_CHILD
+    sd.SetSecurityDescriptorDacl(True, acl, False)
+    assert not win._protected(tmp_path, [owner], win._REPLACE)
+
+
+@windows_only
+def test_status_and_login_never_execute_a_missing_or_untrusted_cli(monkeypatch):
+    from freefall import cli
+
+    monkeypatch.setattr(chatgpt, "find_codex", lambda: None)
+    monkeypatch.setattr(chatgpt, "login_status", unexpected_status)
+    assert cli.main(["codex-login"]) == 1
+    assert cli.main(["codex-login", "--status"]) == 1
+
+
+@pytest.mark.parametrize("mode", [None, "apikey", "amazonBedrock"])
+def test_warm_client_stops_on_account_change(mode):
+    async def go():
+        t = MemoryTransport()
+        client = chatgpt.CodexClient(t)
+        client.account = {"type": "chatgpt"}
+        await t.from_codex.put({"method": "account/updated", "params": {"authMode": mode}})
+        await asyncio.wait_for(client._read_loop(), timeout=1)
+        assert client.closed and client.account is None
+        with pytest.raises(ProviderError, match="not running"):
+            await client.request("thread/start", {})
+        assert t.sent == []
+
+    asyncio.run(go())
