@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="410" viewBox="0 0 1440 410" role="img">
+<title>Personal Assist Win — Your voice, your screen, your pace.</title>
+<defs><linearGradient id="base" x2="1" y2="1"><stop stop-color="#06152C"/><stop offset="1" stop-color="#103456"/></linearGradient><radialGradient id="aura"><stop stop-color="#137681" stop-opacity=".79"/><stop offset="1" stop-color="#07466F" stop-opacity="0"/></radialGradient>
+<linearGradient id="voice"><stop stop-color="#61F9DD"/><stop offset=".56" stop-color="#BAFFF7"/><stop offset="1" stop-color="#84B4FF"/></linearGradient>
+<pattern id="points" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#BFFAFF" opacity=".22"/></pattern></defs>
+<rect width="1440" height="410" fill="url(#base)"/><ellipse cx="1080" cy="215" rx="490" ry="380" fill="url(#aura)"/>
+<path fill="url(#points)" d="M780 0h660v410H780z"/>
+<g fill="none" stroke="#67E1EA" opacity=".22" stroke-width="1.4">
+<path d="M690 333C815 325 881 69 995 164 S1190 430 1450 51"/>
+<path d="M690 333C815 319 881 80 995 170 S1190 418 1450 57"/>
+<path d="M690 333C815 313 881 91 995 176 S1190 406 1450 63"/>
+<path d="M690 333C815 307 881 102 995 182 S1190 394 1450 69"/>
+<path d="M690 333C815 301 881 113 995 188 S1190 382 1450 75"/>
+<path d="M690 333C815 295 881 124 995 194 S1190 370 1450 81"/>
+<path d="M690 333C815 289 881 135 995 200 S1190 358 1450 87"/>
+<path d="M690 333C815 283 881 146 995 206 S1190 346 1450 93"/>
+<path d="M690 333C815 277 881 157 995 212 S1190 334 1450 99"/>
+<path d="M690 333C815 271 881 168 995 218 S1190 322 1450 105"/>
+<path d="M690 333C815 265 881 179 995 224 S1190 310 1450 111"/>
+<path d="M690 333C815 259 881 190 995 230 S1190 298 1450 117"/>
+<path d="M690 333C815 253 881 201 995 236 S1190 286 1450 123"/>
+<path d="M690 333C815 247 881 212 995 242 S1190 274 1450 129"/>
+<path d="M690 333C815 241 881 223 995 248 S1190 262 1450 135"/>
+<path d="M690 333C815 235 881 234 995 254 S1190 250 1450 141"/>
+<path d="M690 333C815 229 881 245 995 260 S1190 238 1450 147"/>
+<path d="M690 333C815 223 881 256 995 266 S1190 226 1450 153"/>
+<path d="M690 333C815 217 881 267 995 272 S1190 214 1450 159"/>
+</g>
+<g transform="translate(68 69) scale(.75)"><defs><linearGradient id="plate" x2="1" y2="1"><stop stop-color="#06415A"/><stop offset="1" stop-color="#071D35"/></linearGradient><linearGradient id="ink" x2="1" y2="1"><stop stop-color="#97FFE6"/><stop offset="1" stop-color="#20D9DA"/></linearGradient></defs>
+<rect x="2" y="2" width="124" height="124" rx="33" fill="url(#plate)" stroke="#13738C" stroke-width="3"/>
+<path fill="url(#ink)" fill-rule="evenodd" d="M26 108V41Q26 21 46 21H72A34 34 0 0 1 72 89H48ZM43 72H72A17 17 0 0 0 72 38H49Q43 38 43 44Z"/>
+<path d="M54 52v8m11-13v17m11-12v7" fill="none" stroke="#F2FEFF" stroke-width="6" stroke-linecap="round"/></g>
+<g font-family="Segoe UI, Arial, sans-serif"><text x="192" y="127" fill="#91FAE7" letter-spacing="5" font-weight="bold" font-size="25">WINDOWS  /  x64</text>
+<text x="64" y="256" font-weight="bold" font-size="76" letter-spacing="-2.6" fill="#F3FAFF">Personal Assist <tspan fill="#64F5DA">Win</tspan></text>
+<text x="69" y="325" font-size="39" fill="#D1E7FA">Your voice, your screen, your pace.</text></g>
+<rect x="820" y="66" width="521" height="277" rx="37" fill="#041931" fill-opacity=".52" stroke="#87DFEB" stroke-opacity=".27" stroke-width="2"/>
+<path d="M820 124v-21q0-37 37-37h25m397 0h25q37 0 37 37v21m0 161v21q0 37-37 37h-25m-397 0h-25q-37 0-37-37v-21" stroke="#96E9EC" stroke-width="5" stroke-linecap="round" fill="none"/>
+<g fill="url(#voice)">
+<rect x="883" y="203" width="11" height="12" rx="5.5"/>
+<rect x="904" y="193" width="11" height="32" rx="5.5"/>
+<rect x="925" y="200" width="11" height="18" rx="5.5"/>
+<rect x="946" y="177" width="11" height="64" rx="5.5"/>
+<rect x="967" y="162" width="11" height="94" rx="5.5"/>
+<rect x="988" y="182" width="11" height="54" rx="5.5"/>
+<rect x="1009" y="196" width="11" height="26" rx="5.5"/>
+<rect x="1030" y="169" width="11" height="80" rx="5.5"/>
+<rect x="1051" y="138" width="11" height="142" rx="5.5"/>
+<rect x="1072" y="111" width="11" height="196" rx="5.5"/>
+<rect x="1093" y="156.5" width="11" height="105" rx="5.5"/>
+<rect x="1114" y="181.5" width="11" height="55" rx="5.5"/>
+<rect x="1135" y="164" width="11" height="90" rx="5.5"/>
+<rect x="1156" y="137" width="11" height="144" rx="5.5"/>
+<rect x="1177" y="168" width="11" height="82" rx="5.5"/>
+<rect x="1198" y="189" width="11" height="40" rx="5.5"/>
+<rect x="1219" y="175" width="11" height="68" rx="5.5"/>
+<rect x="1240" y="197" width="11" height="24" rx="5.5"/>
+<rect x="1261" y="202" width="11" height="14" rx="5.5"/>
+</g>
+<g transform="translate(1190 246) rotate(-8)"><path d="M0 0 106 63 62 73 43 117Z" stroke="#071D35" stroke-width="19" stroke-linejoin="round"/><path d="M0 0 106 63 62 73 43 117Z" stroke="#FFDA99" stroke-width="8" fill="#FFCA74" stroke-linejoin="round"/></g>
+</svg>

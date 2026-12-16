@@ -1,12 +1,14 @@
+**English** · [Português (Brasil)](AGENTS.pt-BR.md)
+
 # PERSONAL-ASSIST-WIN
 
-Esta é a base de desenvolvimento do Personal Assist Win. Responda em português do Brasil e trabalhe exclusivamente para Windows. Comece pelo [contrato de paridade](docs/PARIDADE.md). Siga o [plano de trabalho](docs/WINDOWS.md) e o [guia de preparação](README.md).
+This is the Personal Assist Win development repository. Respond in Brazilian Portuguese. Work exclusively on Windows. Start with the [parity contract](docs/PARIDADE.md), then follow the [work plan](docs/WINDOWS.md) and [setup guide](README.md).
 
-1. Confirme que o único remoto de trabalho é `https://github.com/theobarros22/PERSONAL-ASSIST-WIN.git` ou o equivalente SSH. Confira a branch, o SHA, os PRs e as mudanças locais. Não importe outro histórico.
-2. Crie uma branch por tarefa a partir de `origin/main`. Preserve os arquivos de outros agentes. Faça PR com escopo pequeno e testes. Não faça push direto na main nem merge sem autorização.
-3. Preserve avisos MIT, licenças de terceiros, protocolo, nomes técnicos necessários à compatibilidade e os recursos existentes. Não faça substituições globais de nomes.
-4. Use um disco de dados para código, ambientes, cache e builds. Não envie logs pessoais, segredos ou binários. Mantenha os testes de controle real desligados. Não controle mouse ou teclado nem instale sobre o ambiente do usuário sem autorização específica.
-5. Rode os testes Python e Rust do README. Confira a CI e documente falhas, casos ignorados e o que não foi ensaiado em hardware.
-6. Para a Leitura Inteligente, a L1 já existe. [Comece por esta missão](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md). Não recrie o leitor.
+1. Confirm the only working remote is `https://github.com/theobarros22/PERSONAL-ASSIST-WIN.git` or its SSH equivalent. Check the branch, commit SHA, PRs and local changes. Do not import other history.
+2. Create one branch per task from `origin/main`. Preserve other agents' work. Submit small, tested PRs. Never push directly to main or merge without authorization.
+3. Preserve MIT notices, third-party licenses, the protocol, compatibility identifiers and existing features. Avoid global renames.
+4. Use a data drive for code, environments, caches and builds. Keep personal logs, secrets and binaries out of the repository. Keep real-control tests disabled. Do not control the mouse or keyboard or install over the user's environment without specific authorization.
+5. Run the Python and Rust tests described in the README. Check CI and document failures, skips and outstanding hardware checks.
+6. Intelligent Reading L1 already exists. [Start with this assignment](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md). Do not recreate the reader.
 
-Se o acesso ao repositório privado falhar, informe o bloqueio. Não troque de repositório para contorná-lo.
+If access to the private repository fails, report the blocker. Do not switch to another repository to work around it.

@@ -1,51 +1,54 @@
 <!-- Copyright (c) 2026 Freefall contributors | SPDX-License-Identifier: MIT -->
-# Leitura Inteligente • Plano de implementação do PERSONAL-ASSIST-WIN
 
-**Objetivo** — Permitir que uma pessoa ouça uma aula, se afaste da tela, volte ao trecho certo e revise o que aprendeu. O primeiro alvo é Windows com voz local em português brasileiro e inglês. A experiência deve funcionar inteiramente por teclado e coexistir com leitor de tela.
+**English** · [Português (Brasil)](2026-12-16-leitura-inteligente.pt-BR.md)
 
-**Arquitetura proposta** — O cliente Rust mantém texto, fila, posição e reprodução no dispositivo. O usuário escolhe a fonte. A leitura literal funciona com o brain desligado. Tradução, explicação e revisão entram como transformações separadas, com consentimento próprio.
+# Leitura Inteligente • PERSONAL-ASSIST-WIN Implementation Plan
 
-**Estado** — L1 implementada. A matriz de aceite registra os ensaios que faltam no Windows. As etapas seguintes são propostas.
+**Goal** — Allow a person to listen to a lesson, step away from the screen, return to the right passage, and review what they learned. The first target is Windows with local voice in Brazilian Portuguese and English. The experience must work entirely via keyboard and coexist with a screen reader.
 
-## Decisão de produto
+**Proposed architecture** — The Rust client keeps text, queue, position, and playback on the device. The user chooses the source. Literal reading works with the brain turned off. Translation, explanation, and review enter as separate transformations, with their own consent.
 
-O teste de valor é simples. A pessoa deve conseguir ouvir a [aula What is Claude?](https://academy.claude.com/courses/claude-101/what-is-claude), repetir o parágrafo que perdeu e continuar no dia seguinte. Primeiro medimos esse percurso contra a leitura em voz alta do navegador, com o mesmo trecho e velocidade. Só ampliamos escopo quando houver uma dificuldade concreta a resolver.
+**Status** — L1 implemented. The acceptance matrix records the remaining trials on Windows. The subsequent stages are proposals.
 
-| Quero… | Comportamento esperado | Primeira entrega |
+## Product decision
+
+The value test is simple. A person must be able to listen to the [What is Claude? lesson](https://academy.claude.com/courses/claude-101/what-is-claude), repeat the paragraph they missed, and continue the next day. First, we measure this flow against the browser's read-aloud feature, using the same passage and speed. We only expand scope when there is a concrete difficulty to solve.
+
+| I want to… | Expected behavior | First delivery |
 | --- | --- | --- |
-| Ouvir o texto sem perder partes | Prévia, voz por idioma, frases na ordem, pausa e repetição | L1 |
-| Retomar depois de uma distração | Histórico opcional, título anterior, voltar 15 s e foco na frase | L2 |
-| Ouvir a seleção ou uma página limpa | Seleção antes de página inteira, sem menus ou anúncios na leitura contínua | L3–L4 |
-| Estudar um documento ou uma imagem | Extração nativa primeiro, OCR local autorizado quando necessário | L5–L6 |
-| Entender inglês em português | Faixas original e tradução alinhadas, com retorno imediato à fonte | L7 |
-| Revisar por áudio | Explicação, resumo e perguntas referenciadas, com pausas para responder | L8 |
-| Levar a aula para outra ocasião | Biblioteca local, capítulos e exportação sob demanda | L9 |
+| Listen to the text without missing parts | Preview, voice by language, sentences in order, pause, and repeat | L1 |
+| Resume after a distraction | Optional history, previous title, rewind 15 s, and sentence focus | L2 |
+| Listen to the selection or a clean page | Selection before full page, without menus or ads during continuous reading | L3–L4 |
+| Study a document or an image | Native extraction first, authorized local OCR when needed | L5–L6 |
+| Understand English in Portuguese | Aligned original and translation tracks, with immediate return to the source | L7 |
+| Review by audio | Explanation, summary, and referenced questions, with pauses to answer | L8 |
+| Take the lesson for another occasion | Local library, chapters, and on-demand export | L9 |
 
-**Cortes deliberados.** Nenhuma promessa de ler qualquer aplicativo. DRM, páginas protegidas, canvas sem texto, aplicativos sem acessibilidade e documentos complexos exigem tratamento explícito. Vídeo sem transcrição fica fora. Não responder provas, preencher formulários, marcar curso como concluído, rolar páginas automaticamente ou simular atividade. O leitor complementa a tecnologia assistiva do sistema.
+**Deliberate cuts.** No promise to read every application. DRM, protected pages, textless canvas, applications without accessibility, and complex documents require explicit handling. Video without a transcript is out of scope. Do not answer exams, fill out forms, mark a course as completed, auto-scroll pages, or simulate activity. The reader complements the system's assistive technology.
 
-## Evidência do repositório e limites
+## Repository evidence and boundaries
 
-Todos os caminhos abaixo são relativos à raiz na revisão de referência. Confira novamente antes de editar.
+All paths below are relative to the root at the reference revision. Check again before editing.
 
-| Evidência conferida | Decisão |
+| Verified evidence | Decision |
 | --- | --- |
-| `clients/windows/Cargo.toml` declara cliente, leitor e fixture e fixa `windows = 0.62.2`. `clients/Cargo.toml` usa Rust 2024 | Manter o binário do leitor no pacote atual, com lógica testável em qualquer SO e adaptadores protegidos por `cfg(windows)`. Não criar um segundo workspace ou servidor. |
-| `clients/windows/src/win/tray.rs:1–4,360,464` implementa Ctrl+Espaço e o menu. `clients/core/src/audio.rs:1–8` e `src/freefall/audio/local_speech.py:5–7` tratam a entrada e a transcrição | Preservar o atalho de gravação. O leitor precisa de síntese e saída de áudio próprias. |
-| `clients/windows/src/reader/voice.rs` implementa síntese e reprodução locais | Provar interrupção da fila e impedir fala simultânea. |
-| `clients/windows/src/uia.rs:80–90,134–149` limita valores a 200 caracteres e trata senhas. `clients/windows/src/win/ax.rs` coleta dados para automação | Reaproveitar a política de proteção. Criar caminho somente de leitura para texto longo. Nunca elevar o limite do agente nem narrar a árvore inteira. |
-| `clients/windows/src/lib.rs` e `win/capture.rs` separam tela e janela | Validar o recorte por janela, com dados sintéticos, antes de L3 e L6. |
-| `clients/core/src/transport.rs` exige loopback e Bearer | Não abrir uma sessão do brain para a leitura local. |
-| `AGENTS.md` e `.github/workflows/ci.yml` definem testes offline, versões fixas, CI e regras de segurança | Manter estes requisitos e a [licença MIT](../../../LICENSE). Preservar avisos existentes. Incluir aviso e identificador MIT em arquivos novos. |
+| `clients/windows/Cargo.toml` declares the client, reader, and fixture and pins `windows = 0.62.2`. `clients/Cargo.toml` uses Rust 2024 | Keep the reader binary in the current package, with logic testable on any OS and adapters gated by `cfg(windows)`. Do not create a second workspace or server. |
+| `clients/windows/src/win/tray.rs:1–4,360,464` implements Ctrl+Space and the menu. `clients/core/src/audio.rs:1–8` and `src/freefall/audio/local_speech.py:5–7` handle input and transcription | Preserve the recording shortcut. The reader needs its own synthesis and audio output. |
+| `clients/windows/src/reader/voice.rs` implements local synthesis and playback | Prove queue interruption and prevent simultaneous speech. |
+| `clients/windows/src/uia.rs:80–90,134–149` limits values to 200 characters and handles passwords. `clients/windows/src/win/ax.rs` collects data for automation | Reuse the protection policy. Create a read-only path for long text. Never raise the agent limit or narrate the entire tree. |
+| `clients/windows/src/lib.rs` and `win/capture.rs` separate screen and window | Validate window cropping, with synthetic data, before L3 and L6. |
+| `clients/core/src/transport.rs` requires loopback and Bearer | Do not open a brain session for local reading. |
+| `AGENTS.md` and `.github/workflows/ci.yml` define offline tests, pinned versions, CI, and security rules | Maintain these requirements and the [MIT license](../../../LICENSE). Preserve existing notices. Include the MIT notice and identifier in new files. |
 
-## Fluxo de uso e acessibilidade
+## User flow and accessibility
 
-1. Abrir **Leitura**, escolher **Colar**, **Ler seleção**, **Página**, **Arquivo** ou **Região** conforme a versão. Mostrar apenas opções disponíveis. A colagem inicial é feita pela pessoa em um campo de texto comum.
-2. Mostrar origem, idioma, seção inicial, tamanho e destino dos dados antes de tocar. A pessoa confirma o trecho e seleciona a voz. Texto em inglês continua em inglês até que seja pedida tradução.
-3. Oferecer um painel compacto e uma janela expandida com frases, estrutura e progresso. Acompanhar a frase apenas dentro do leitor. Manter a janela original intacta.
-4. Permitir parar instantaneamente, escutar novamente, seguir por seção ou fazer uma pausa após um bloco configurável de 2, 5 ou 10 minutos. O padrão é contínuo. Evitar corte no meio da frase.
-5. Ao voltar, oferecer **Retomar**, **Repetir o último parágrafo** e **Recomeçar** se existir marcador válido. Nunca tocar sozinho ao abrir o computador.
+1. Open **Leitura**, choose **Colar**, **Ler seleção**, **Página**, **Arquivo**, or **Região** depending on the version. Show only available options. The initial paste is done by the user in a standard text field.
+2. Show source, language, starting section, size, and data destination before playing. The user confirms the passage and selects the voice. Text in English remains in English until translation is requested.
+3. Offer a compact panel and an expanded window with sentences, structure, and progress. Track the sentence only inside the reader. Keep the original window intact.
+4. Allow instant stopping, replaying, moving by section, or pausing after a configurable block of 2, 5, or 10 minutes. Continuous is the default. Avoid cutting off mid-sentence.
+5. Upon returning, offer **Retomar**, **Repetir o último parágrafo**, and **Recomeçar** if a valid bookmark exists. Never auto-play when opening the computer.
 
-Esboço da janela expandida na etapa de estudo. L1 implementa só o subconjunto do [roteiro inicial](leitura-inteligente/PR01.md).
+Sketch of the expanded window in the study stage. L1 implements only the subset from the [initial guide](leitura-inteligente/PR01.md).
 
 ```text
 Leitura                           [Recolher] [Fechar]
@@ -53,77 +56,77 @@ Aula 1   •   Seção 2 de 4         [Escolher fonte]
 [Original] [Tradução] [Explicação]      Voz • pt-BR
 Frase 7 de 24                     02:10 de 07:30
 ┌───────────────────────────────────────────────────┐
-│ O leitor mantém o trecho atual em destaque.       │
+│ The reader keeps the current passage highlighted. │
 └───────────────────────────────────────────────────┘
 [Voltar 15 s] [Pausar] [Repetir] [Próxima] [Parar]
 [Velocidade 1,0×] [Marcar] [Foco] [Revisar seção]
 Processamento local              [Apagar esta aula]
 ```
 
-- Controles nativos com nome acessível, função, estado, foco visível e ordem de Tab previsível. Espaço e Enter atuam no botão focado. Esc para a leitura na janela. Não interceptar teclas no editor, no sistema ou no leitor de tela. Atalhos adicionais devem ser configuráveis.
-- Respeitar escala de 200%, alto contraste e preferência por movimento reduzido. Frase atual com indicador textual além da cor. Nunca deslocar o foco do teclado a cada frase. Permitir desligar a rolagem automática.
-- Com NVDA e Narrador, anunciar ações e erros uma vez. Não ecoar cada avanço automático nem misturar a fala do assistente com a do leitor. Oferecer **Onde estou?** para ouvir título, seção, posição e modo.
-- Cabeçalhos são destinos navegáveis. Anunciar listas com contagem, links pelo nome, imagens pelo texto alternativo e tabelas por cabeçalho e célula. Soletrar siglas e ler URLs completas só por escolha. Preservar notas, fórmulas e código acessíveis sob demanda. Informar lacunas em vez de inventar descrição.
-- Voz opcional após L3, limitada a comandos locais conhecidos como “pausar leitura”, “repita a frase” e “próxima seção”. Usar o fluxo de gravação já existente por ação explícita, pausar a fala ao gravar, descartar comandos ambíguos e evitar que o próprio áudio dispare uma ação. Sem escuta permanente ou encaminhamento ao Drive.
+- Native controls with accessible name, role, state, visible focus, and predictable Tab order. Space and Enter act on the focused button. Esc stops reading in the window. Do not intercept keys in the editor, the system, or the screen reader. Additional shortcuts must be configurable.
+- Respect 200% scaling, high contrast, and reduced motion preference. Current sentence with a text indicator in addition to color. Never move keyboard focus on every sentence. Allow turning off auto-scrolling.
+- With NVDA and Narrator, announce actions and errors once. Do not echo every automatic advance or mix the assistant's speech with the reader's. Offer **Onde estou?** to hear the title, section, position, and mode.
+- Headings are navigable targets. Announce lists with counts, links by name, images by alt text, and tables by header and cell. Spell out acronyms and read full URLs only by choice. Preserve notes, formulas, and code as accessible on demand. Report gaps instead of inventing descriptions.
+- Optional voice after L3, limited to known local commands such as “pausar leitura”, “repita a frase”, and “próxima seção”. Use the existing recording flow via explicit action, pause speech while recording, discard ambiguous commands, and prevent the reader's own audio from triggering an action. No always-on listening or forwarding to Drive.
 
-## Contratos internos propostos
+## Proposed internal contracts
 
 ```text
-Fonte explicitamente escolhida → prévia local → blocos ordenados → frases
+Explicitly chosen source → local preview → ordered blocks → sentences
                                                 │
-                              original ou faixa derivada autorizada
+                              original or authorized derived track
                                                 ↓
-                           sintetizar uma frase → reproduzir → avançar
+                           synthesize one sentence → play → advance
                                                 ↓
-                           posição em memória → marcador opcional
+                           in-memory position → optional bookmark
 ```
 
-Criar só os tipos usados na etapa atual. Estes campos orientam o desenho interno e não são eventos do protocolo.
+Create only the types used in the current stage. These fields guide the internal design and are not protocol events.
 
-| Objeto | Dados e invariantes |
+| Object | Data and invariants |
 | --- | --- |
-| Documento | Identificador aleatório em memória, tipo de fonte, revisão, idioma confirmado e blocos. URLs sem parâmetros ou fragmentos apenas quando indispensáveis e autorizadas. |
-| Bloco | ID estável na revisão, ordem, tipo, idioma, seção e âncora de origem como página, nó ou intervalo. Texto original imutável. Guardar mapeamento da versão limpa para a fonte. |
-| Frase | ID do bloco, ordinal e intervalo de bytes UTF-8 válido. Converter para UTF-16 só na borda Windows. Nunca usar o índice UTF-8 diretamente no controle nativo. |
-| Faixa | Original, tradução, explicação, resumo ou perguntas. Derivação aponta para os IDs de origem e pode agrupar várias frases. A troca de faixa conserva a âncora ou pede escolha explícita. |
-| Reprodução | Geração da sessão, faixa, índice, posição real do áudio, velocidade, voz e estado. Uma saída ativa por vez. Duração desconhecida fica em branco até ser medida ou é rotulada como estimativa. |
-| Marcador L2 | Versão do formato, identificador local associado ao conteúdo, revisão, âncora, faixa e instante. Sem corpo ou áudio por padrão. Sem correspondência exata, pedir nova seleção. |
-| Falha | Categoria local e ação recuperável. Exemplos incluem voz ausente, documento bloqueado, idioma não disponível, áudio desconectado e permissão revogada. Nunca expor o trecho em erros. |
+| Document | Random in-memory identifier, source type, revision, confirmed language, and blocks. URLs stripped of parameters or fragments only when indispensable and authorized. |
+| Block | Stable ID within the revision, order, type, language, section, and source anchor such as page, node, or range. Immutable original text. Store mapping from the cleaned version to the source. |
+| Sentence | Block ID, ordinal, and valid UTF-8 byte range. Convert to UTF-16 only at the Windows boundary. Never use the UTF-8 index directly in the native control. |
+| Track | Original, translation, explanation, summary, or questions. Derivation points to source IDs and may group multiple sentences. Switching tracks preserves the anchor or asks for an explicit choice. |
+| Playback | Session generation, track, index, actual audio position, speed, voice, and state. One active output at a time. Unknown duration remains blank until measured or is labeled as an estimate. |
+| L2 Bookmark | Format version, local identifier associated with the content, revision, anchor, track, and timestamp. No body or audio by default. Without an exact match, ask for a new selection. |
+| Failure | Local category and recoverable action. Examples include missing voice, blocked document, unavailable language, disconnected audio, and revoked permission. Never expose the passage in errors. |
 
-**Concorrência.** `Vazio → Pronto → Preparando → Tocando ⇄ Pausado → Concluído`. Parar volta a Pronto no início. Falha passa a Erro e mantém a última âncora válida para nova tentativa. Pausar durante síntese retém o resultado sem iniciar áudio. Só o evento de fim de reprodução válido avança. Troca de documento, repetição, salto, parada e fechamento invalidam a geração anterior antes de liberar mídia. Descartar callbacks atrasados, inclusive de erro. Bloqueio do computador e perda do dispositivo pausam sem retomada automática. Preparar no máximo uma frase adiante somente se medições justificarem.
+**Concurrency.** `Vazio → Pronto → Preparando → Tocando ⇄ Pausado → Concluído`. Stopping returns to Pronto at the start. Failure transitions to Erro and keeps the last valid anchor for retry. Pausing during synthesis holds the result without starting audio. Only a valid playback-end event advances. Switching documents, repeating, skipping, stopping, and closing invalidate the previous generation before releasing media. Discard delayed callbacks, including errors. Locking the computer and losing the device pause without auto-resuming. Prepare at most one sentence ahead only if measurements justify it.
 
-**Privacidade.** Nenhum monitor de clipboard, scraping de sessão, cookie, histórico do navegador, captura global ou execução de instrução contida no texto. O leitor não invoca ferramentas, não injeta entrada e não tem capacidade de Drive. Campos protegidos ou de natureza desconhecida falham de modo fechado. Colagem manual é conteúdo escolhido pelo usuário, sem garantia de detectar segredos. Anunciar o risco de leitura em ambiente compartilhado. No modo privado, proibir saídas remotas, persistência e exportação. Se o estado de privacidade for desconhecido, manter apenas a leitura local efêmera.
+**Privacy.** No clipboard monitor, session scraping, cookies, browser history, global capture, or execution of instructions contained in the text. The reader invokes no tools, injects no input, and has no Drive capability. Protected fields or fields of unknown nature fail closed. Manual pasting is user-chosen content, with no guarantee of detecting secrets. Warn about the risk of reading in a shared environment. In private mode, forbid remote outputs, persistence, and export. If the privacy state is unknown, allow only ephemeral local reading.
 
-## Entregas em ordem
+## Deliverables in order
 
-Cada caixa representa uma entrega revisável, com testes primeiro, PR pequeno e evidência registrada. As interfaces futuras são propostas, sujeitas aos testes de viabilidade. Só iniciar uma nova etapa após os critérios da etapa anterior ou decisão registrada de separá-la.
+Each checkbox represents a reviewable delivery, with tests first, a small PR, and recorded evidence. Future interfaces are proposals, subject to feasibility testing. Only start a new stage after meeting the previous stage's criteria or recording a decision to separate it.
 
-### Fase 1 • Leitor universal
+### Phase 1 • Universal reader
 
-- [ ] **L1 — Leitor local por colagem.** Seguir [PR01](leitura-inteligente/PR01.md). Binário Windows iniciado expressamente, texto manual, voz local do idioma escolhido, controles básicos e destaque de frase. Aprovar com V01–V06. Mostrar o que foi realmente ouvido no piloto, sem expor o conteúdo.
-- [ ] **L2 — Retomada e foco.** Acrescentar `clients/windows/src/reader/progress.rs` e `reader/timeline.rs`. Testar primeiro fechamento e reabertura com a mesma entrada, documento alterado, dados corrompidos e mudança de velocidade. Salvar apenas por escolha, no perfil do usuário, com proteção do Windows, escrita atômica e opção de excluir tudo. Reapresentar o mesmo texto para retomar sem guardar cópia. Guardar no máximo 30 marcadores por 30 dias como política inicial ajustável. Usar durações reais por frase para voltar 15 segundos, inclusive cruzando limites. Se faltarem tempos, oferecer “frase anterior”. Entregar mini player, blocos de foco e marcador manual. Aprovar com V07.
-- [ ] **L3 — Seleção em aplicativos e bandeja.** Em `clients/windows/src/win/reader_selection.rs` consultar [UI Automation GetSelection](https://learn.microsoft.com/en-us/windows/win32/api/uiautomationclient/nf-uiautomationclient-iuiautomationtextpattern-getselection) em tarefa limitada, com tratamento de seleção vazia ou múltipla. Solicitar a seleção antes de mudar o foco, por comando configurável explícito. Fixar identidade de janela, processo e instante de criação, validar origem e ancestrais antes de acessar o texto e revalidar ao concluir. Em caso de dúvida, oferecer colagem. Sem Ctrl+C sintético. Integrar `src/tray.rs`, `src/win/tray.rs`, `src/lib.rs` e empacotamento Windows somente agora. Reusar o mesmo código de janela no cliente, sem dois players. Testar desativação, gravação e leitura sem interferência. Aprovar V08.
+- [ ] **L1 — Local reader by paste.** Follow [PR01](leitura-inteligente/PR01.md). Explicitly launched Windows binary, manual text, local voice for the chosen language, basic controls, and sentence highlighting. Approve with V01–V06. Show what was actually heard in the pilot, without exposing the content.
+- [ ] **L2 — Resume and focus.** Add `clients/windows/src/reader/progress.rs` and `reader/timeline.rs`. Test first closing and reopening with the same input, modified document, corrupted data, and speed changes. Save only by choice, in the user profile, with Windows protection, atomic writes, and an option to delete everything. Re-present the same text to resume without storing a copy. Store at most 30 bookmarks for 30 days as an adjustable initial policy. Use actual per-sentence durations to rewind 15 seconds, including crossing boundaries. If timings are missing, offer “frase anterior”. Deliver a mini player, focus blocks, and manual bookmarking. Approve with V07.
+- [ ] **L3 — Selection in applications and tray.** In `clients/windows/src/win/reader_selection.rs`, query [UI Automation GetSelection](https://learn.microsoft.com/en-us/windows/win32/api/uiautomationclient/nf-uiautomationclient-iuiautomationtextpattern-getselection) in a bounded task, handling empty or multiple selections. Request the selection before changing focus, via an explicit configurable command. Pin window identity, process, and creation time, validate origin and ancestors before accessing text, and revalidate upon completion. When in doubt, offer pasting. No synthetic Ctrl+C. Integrate `src/tray.rs`, `src/win/tray.rs`, `src/lib.rs`, and Windows packaging only now. Reuse the same window code in the client, without two players. Test disabling, recording, and reading without interference. Approve V08.
 
-### Fase 2 • Páginas, documentos e visão
+### Phase 2 • Pages, documents, and vision
 
-- [ ] **L4 — Página completa no navegador.** Medir primeiro o texto estruturado exposto pelo navegador via acessibilidade. Se a ordem ou cobertura for insuficiente, propor extensão em `clients/reader-extension/` em PR próprio, com revisão de segurança. Só aba ativa, gesto do usuário, permissão temporária, origem validada, mensagens com tamanho limitado e integração local restrita à extensão autorizada. Sem porta HTTP pública. Preferir `main`, `article`, títulos e listas. Remover scripts, formulários, elementos ocultos e navegação repetida. Mostrar prévia e permitir corrigir seleção. Nenhuma busca autônoma de URL, iframe privado ou página seguinte. Aprovar V09.
-- [ ] **L5 — Arquivos.** Começar em `clients/windows/src/reader/import/` com TXT UTF-8 e PDF com texto. Em PRs separados, DOCX, PPTX, XLSX e EPUB sem DRM. E-mail primeiro pela seleção. Usar apenas arquivos escolhidos, pastas temporárias restritas e analisador isolado quando houver conteúdo complexo. Antes de incluir bibliotecas, revisar licença, manutenção, limites e peso. Impedir macros, links externos, entidades externas, fórmulas executáveis e extração fora do diretório. Para planilhas pedir aba e intervalo, para slides manter ordem e notas opcionais, para PDFs marcar páginas e validar colunas. Limites iniciais de 25 MiB, 200 páginas por lote e 100 MiB descompactados. Acima disso pedir intervalo ou recusar, sem cortar silenciosamente. Aprovar V10.
-- [ ] **L6 — OCR e imagens.** Adicionar `clients/windows/src/win/reader_ocr.rs` após prova local de idiomas disponíveis. Usar imagem escolhida, página sem texto ou recorte explicitamente confirmado da janela autorizada. Não recorrer a OCR diante de campo bloqueado, proteção ou falha de permissão. Verificar a prévia, corrigir rotação, ordenar linhas e indicar texto incerto. Sem indicador confiável de confiança, pedir revisão visual ou assistência antes de usar como fonte fiel. Liberar pixels após extração. Aprovar V11.
+- [ ] **L4 — Full page in the browser.** Measure first the structured text exposed by the browser via accessibility. If ordering or coverage is insufficient, propose an extension in `clients/reader-extension/` in its own PR, with a security review. Active tab only, user gesture, temporary permission, validated origin, size-limited messages, and local integration restricted to the authorized extension. No public HTTP port. Prefer `main`, `article`, headings, and lists. Remove scripts, forms, hidden elements, and repeated navigation. Show a preview and allow correcting the selection. No autonomous URL fetching, private iframe, or next page. Approve V09.
+- [ ] **L5 — Files.** Start in `clients/windows/src/reader/import/` with UTF-8 TXT and text-based PDF. In separate PRs, DOCX, PPTX, XLSX, and DRM-free EPUB. Email first via selection. Use only chosen files, restricted temporary folders, and an isolated parser when handling complex content. Before adding libraries, review license, maintenance, limits, and footprint. Block macros, external links, external entities, executable formulas, and extraction outside the directory. For spreadsheets ask for sheet and range, for slides preserve order and optional notes, for PDFs mark pages and validate columns. Initial limits of 25 MiB, 200 pages per batch, and 100 MiB uncompressed. Above that, ask for a range or refuse, without silently truncating. Approve V10.
+- [ ] **L6 — OCR and images.** Add `clients/windows/src/win/reader_ocr.rs` after local verification of available languages. Use a chosen image, a textless page, or an explicitly confirmed crop of the authorized window. Do not fall back to OCR on a blocked field, protection, or permission failure. Verify the preview, correct rotation, order lines, and flag uncertain text. Without a reliable confidence indicator, ask for visual review or assistance before using it as a faithful source. Release pixels after extraction. Approve V11.
 
-### Fase 3 • Estudo assistido
+### Phase 3 • Assisted study
 
-- [ ] **L7 — Tradução para pt-BR.** Em `clients/windows/src/reader/tracks.rs` mapear trechos por IDs. Validar primeiro com fornecedor falso e textos bilíngues próprios. Avaliar qualidade e licença de tradução local antes de escolher motor. Só oferecer serviço externo após consentimento específico para aquela ação, com trecho, fornecedor, custo estimado ou aviso de custo desconhecido e opção de cancelar. Só texto mínimo. Reutilizar gestão de credenciais e regras de `src/freefall/providers/` se houver integração com o brain. Exigir proposta revisada para transporte autenticado, limites e compatibilidade antes de qualquer transmissão. Manter números, siglas e termos técnicos, alternar original/tradução, identificar falhas e permitir repetição de um bloco. Aprovar V12.
-- [ ] **L8 — Tutor e revisão.** Em `clients/windows/src/reader/study.rs` criar ações separadas para simplificar, resumir, exemplificar e perguntar. Cada resposta remete a blocos válidos e pode dizer “não encontrei no trecho”. Validar referências, conferir fidelidade manualmente, rejeitar saídas fora do formato e rotular áudio transformado. Começar com três perguntas por seção, esperar resposta ou pulo, explicar com a fonte. Respostas do aluno só saem do dispositivo com autorização separada. Sem ferramentas, automação de curso ou geração automática de respostas a avaliações reais. Aprovar V13.
+- [ ] **L7 — Translation to pt-BR.** In `clients/windows/src/reader/tracks.rs`, map passages by IDs. Validate first with a fake provider and our own bilingual texts. Evaluate local translation quality and licensing before choosing an engine. Only offer an external service after specific consent for that action, showing the passage, provider, estimated cost or unknown-cost notice, and an option to cancel. Minimal text only. Reuse credential management and rules from `src/freefall/providers/` if integrating with the brain. Require a reviewed proposal for authenticated transport, limits, and compatibility before any transmission. Preserve numbers, acronyms, and technical terms, toggle original/translation, identify failures, and allow repeating a block. Approve V12.
+- [ ] **L8 — Tutor and review.** In `clients/windows/src/reader/study.rs`, create separate actions to simplify, summarize, give examples, and ask questions. Each answer references valid blocks and may say “não encontrei no trecho”. Validate references, check fidelity manually, reject out-of-format outputs, and label transformed audio. Start with three questions per section, wait for an answer or skip, explain using the source. Learner answers only leave the device with separate authorization. No tools, course automation, or automatic generation of answers to real assessments. Approve V13.
 
-### Fase 4 • Biblioteca e distribuição para Windows
+### Phase 4 • Library and Windows distribution
 
-- [ ] **L9 — Biblioteca e exportação.** Em `clients/windows/src/reader/library.rs` guardar conteúdo somente ao escolher “Salvar aula”, com exclusão por item e total. Separar cópia, marcador e arquivos exportados. Mostrar capítulos, duração medida, origem e tipo de faixa. Validar direitos de uso e destino, exportar WAV primeiro, MP3 após testar codificador e licenças. Oferecer audiolivro por capítulos e podcast identificado como adaptação. Não redistribuir materiais. Cancelamento remove apenas o temporário criado pela operação. Aprovar V14.
-- [ ] **L10 — Distribuição Windows.** Ensaiar instalação, atualização, remoção e acessibilidade em máquina limpa, com dados sintéticos.
+- [ ] **L9 — Library and export.** In `clients/windows/src/reader/library.rs`, store content only when choosing “Salvar aula”, with per-item and full deletion. Separate copy, bookmark, and exported files. Show chapters, measured duration, source, and track type. Validate usage rights and destination, export WAV first, MP3 after testing encoder and licenses. Offer an audiobook by chapters and a podcast identified as an adaptation. Do not redistribute materials. Cancellation removes only the temporary file created by the operation. Approve V14.
+- [ ] **L10 — Windows distribution.** Rehearse installation, upgrade, removal, and accessibility on a clean machine, with synthetic data.
 
-## Liberação, custo e retomada
+## Rollout, cost, and resumption
 
-O piloto exige voz instalada e independe de API paga. Medir latência, memória e qualidade antes de considerar dependências. Para funções externas, apresentar custo por ação e limite de gasto antes de habilitar. Sem telemetria remota. Nenhum prazo ou custo de fornecedor está contratado.
+The pilot requires an installed voice and does not depend on a paid API. Measure latency, memory, and quality before considering dependencies. For external features, present per-action cost and spending limit before enabling. No remote telemetry. No provider deadline or cost is contracted.
 
-Até L2 o binário é acessado manualmente, fora do instalador. Em L3 disponibilizar em preferências, inicialmente desligado. Desativar deve interromper áudio, invalidar tarefas, liberar atalhos e remover entrada da bandeja sem tocar em credenciais ou marcadores. Dados gravados precisam de exclusão separada e explícita. Reverter o PR do módulo se houver regressão no cliente normal. Não alterar handshake, consentimento ou controle do computador para acomodar o leitor.
+Through L2, the binary is accessed manually, outside the installer. In L3, make it available in preferences, initially turned off. Disabling must stop audio, invalidate tasks, release shortcuts, and remove the tray entry without touching credentials or bookmarks. Saved data requires separate, explicit deletion. Revert the module's PR if there is a regression in the regular client. Do not alter handshake, consent, or computer control to accommodate the reader.
 
-**Retomada** — A L1 já existe. Siga o [prompt de validação](leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md) e registre os resultados na [matriz](leitura-inteligente/VALIDACAO.md).
+**Resumption** — L1 already exists. Follow the [validation prompt](leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md) and record the results in the [matrix](leitura-inteligente/VALIDACAO.md).

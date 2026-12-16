@@ -1,5 +1,7 @@
 <!-- Copyright (c) 2026 Freefall contributors | SPDX-License-Identifier: MIT -->
 
-# Missão do executor
+**English** · [Português (Brasil)](PROMPT-EXECUTOR.pt-BR.md)
 
-Leia o [prompt completo](PROMPT-COMPLETO-CLAUDE-CODE-L1.md) e a [matriz de aceite](VALIDACAO.md). Trabalhe apenas no PERSONAL-ASSIST-WIN. Verifique a L1 antes de qualquer nova implementação. Registre evidências e pendências sem expor conteúdo pessoal.
+# Executor assignment
+
+Read the [full prompt](PROMPT-COMPLETO-CLAUDE-CODE-L1.md) and [acceptance matrix](VALIDACAO.md). Work only on PERSONAL-ASSIST-WIN. Verify L1 before starting new implementation. Document evidence and remaining work without exposing personal content.

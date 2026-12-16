@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img">
+<title>tela</title>
+<rect width="64" height="64" rx="17" fill="#0D233E"/>
+<g stroke="#9BBFFF" color="#9BBFFF" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 25V14h12m16 0h12v11m0 14v11H40m-16 0H12V39"/><path d="M18 32q14-19 28 0-14 19-28 0Z"/><circle cx="32" cy="32" r="3" fill="currentColor"/></g>
+</svg>

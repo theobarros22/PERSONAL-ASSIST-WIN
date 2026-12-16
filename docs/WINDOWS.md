@@ -1,35 +1,37 @@
-# Plano de trabalho para Windows
+**English** · [Português (Brasil)](WINDOWS.pt-BR.md)
 
-A entrega é um aplicativo Windows x64. O critério de conclusão é o uso em um PC com evidências de funcionamento. Use apenas a `main` deste repositório e os PRs deste projeto como fonte de trabalho.
+# Windows work plan
 
-O [contrato de paridade](PARIDADE.md) define os critérios de substituição e a ordem dos PRs. Consulte também o [inventário de casos](CASOS-WINDOWS.md).
+The deliverable is a Windows x64 application. The completion criterion is usage on a PC with evidence that it works. Use only `main` from this repository and the PRs of this project as the source of work.
 
-Consulte os [ensaios de visão, voz e rotinas](VISAO-E-ROTINAS.md) para reproduzir as lacunas e escolher o próximo PR.
+The [parity contract](PARIDADE.md) defines the replacement criteria and the PR order. Also see the [case inventory](CASOS-WINDOWS.md).
 
-## O que a primeira versão preserva
+See the [vision, voice, and routines trials](VISAO-E-ROTINAS.md) to reproduce the gaps and choose the next PR.
 
-| Área | Onde conferir | Como detectar regressão |
+## What the first version preserves
+
+| Area | Where to check | How to detect regression |
 | --- | --- | --- |
-| Brain local, protocolo e proteção de sessão | `src/freefall`, `clients/core/src/transport.rs`, `protocol` | Cliente falso em loopback. Rejeitar credencial ausente ou incorreta antes dos eventos. |
-| Voz e bandeja | `clients/windows/src/win/tray.rs`, `win/creds.rs` | Testar com perfil descartável e provedor de demonstração. Confirmar início, reconexão e encerramento do processo certo. |
-| Consentimento, pausa e cancelamento | `clients/windows/src/consent_ui.rs`, `win/overlay` | Simular aprovar, negar, expirar, cancelar e perder a conexão. Uma recusa impede a ação. |
-| Leitura local | `clients/windows/src/reader` | Repetir [V01 a V06](superpowers/plans/leitura-inteligente/VALIDACAO.md) com texto de teste. O leitor deve funcionar sem brain ou rede. |
-| Empacotamento | `clients/windows/packaging`, `scripts/windows_lock.py` | Construir, instalar, verificar menu e remoção só em máquina descartável. Conferir nome, diretório, links e identificador do produto. |
+| Local brain, protocol, and session protection | `src/freefall`, `clients/core/src/transport.rs`, `protocol` | Fake client on loopback. Reject missing or incorrect credentials before events. |
+| Voice and tray | `clients/windows/src/win/tray.rs`, `win/creds.rs` | Test with a disposable profile and demo provider. Confirm startup, reconnection, and termination of the right process. |
+| Consent, pause, and cancellation | `clients/windows/src/consent_ui.rs`, `win/overlay` | Simulate approve, deny, expire, cancel, and connection loss. A refusal prevents the action. |
+| Local reading | `clients/windows/src/reader` | Repeat [V01 to V06](superpowers/plans/leitura-inteligente/VALIDACAO.md) with test text. The reader must work without a brain or network. |
+| Packaging | `clients/windows/packaging`, `scripts/windows_lock.py` | Build, install, check the menu, and remove only on a disposable machine. Verify name, directory, links, and product identifier. |
 
-## Ordem de execução
+## Execution order
 
-1. **Congelar a base**. Registrar o SHA e os resultados do Python, Rust e MSI. Conferir os casos ignorados em `tests/conftest.py` e os testes de desktop que retornam antecipadamente. Verificar o modo simulado antes de qualquer ação real.
-2. **Provar a experiência em Windows**. Validar L1 com NVDA, escala de 200%, alto contraste, voz em inglês, perda do dispositivo e leitura contínua de 30 minutos. Registrar cada caso em separado. Só então passar à leitura de seleção por ação explícita do usuário.
-3. **Validar integração**. Conferir que a bandeja abre o brain correto e usa a credencial de sessão. Testar cancelamento e cartão de confirmação com simulações. Não habilitar entrada real sem autorização. Em PR próprio, estudar vincular o token ao processo dono e comprovar isolamento entre perfis.
-4. **Preparar a distribuição**. Incluir o leitor no instalador em PR separado, validar atalhos e detectar colisões de PATH. Planejar migração reversível de configurações, credenciais e identificadores técnicos. Só ativar distribuição de atualizações depois de validar assinatura própria e acesso ao canal de versões. O repositório é privado, o atualizador não envia credenciais e a lista de chaves de verificação começa vazia.
-5. **Expandir por fluxo validado**. Fechar lacunas de protocolo, acessibilidade e segurança uma por vez. Priorizar estudo de páginas e documentos, OCR sob demanda e retomada da leitura. Separar leitura literal, tradução e explicação. O usuário escolhe o que pode sair do dispositivo.
+1. **Freeze the baseline**. Record the SHA and the Python, Rust, and MSI results. Check the skipped cases in `tests/conftest.py` and desktop tests that return early. Verify simulated mode before any real action.
+2. **Prove the Windows experience**. Validate L1 with NVDA, 200% scaling, high contrast, English voice, device loss, and 30-minute continuous reading. Record each case separately. Only then move on to selection reading triggered by explicit user action.
+3. **Validate integration**. Verify that the tray opens the right brain and uses the session credential. Test cancellation and the confirmation card with simulations. Do not enable real input without authorization. In its own PR, study binding the token to the owning process and prove isolation between profiles.
+4. **Prepare distribution**. Include the reader in the installer in a separate PR, validate shortcuts, and detect PATH collisions. Plan a reversible migration of settings, credentials, and technical identifiers. Only enable update distribution after validating our own signing and access to the release channel. The repository is private, the updater does not send credentials, and the list of verification keys starts empty.
+5. **Expand per validated flow**. Close protocol, accessibility, and security gaps one at a time. Prioritize studying pages and documents, on-demand OCR, and reading resumption. Separate literal reading, translation, and explanation. The user chooses what may leave the device.
 
-## Limites e reversão
+## Limits and rollback
 
-A nova identidade do MSI separa produto, pasta de instalação, atalhos e componentes. Alguns nomes técnicos, a porta 8765, os identificadores do protocolo e o armazenamento por usuário ainda são compartilháveis. A separação de repositórios não isola dados em tempo de execução. Não instale em paralelo no perfil de uso diário. Use VM ou perfil descartável, uma instância por vez e sem chaves reais.
+The new MSI identity separates product, installation folder, shortcuts, and components. Some technical names, port 8765, protocol identifiers, and per-user storage are still shareable. Repository separation does not isolate data at runtime. Do not install side by side in the daily-use profile. Use a VM or disposable profile, one instance at a time and without real keys.
 
-A versão em uso permanece intocada. Se um teste falhar, encerre somente os processos iniciados no ambiente descartável e descarte esse ambiente. Para desfazer uma mudança integrada, use um PR de reversão. Preserve as configurações, o binário funcional e o histórico do usuário.
+The version in use remains untouched. If a test fails, terminate only the processes started in the disposable environment and discard that environment. To undo an integrated change, use a revert PR. Preserve settings, the working binary, and user history.
 
-## Registro por entrega
+## Record per delivery
 
-Informe SHA, edição do Windows, versão do Python/Rust, comando, contagens de sucesso, falha e exclusão, evidência manual, limitação e próximo passo. Não inclua tokens, áudio, texto pessoal ou capturas do usuário.
+Report SHA, Windows edition, Python/Rust version, command, success, failure, and exclusion counts, manual evidence, limitation, and next step. Do not include tokens, audio, personal text, or user captures.

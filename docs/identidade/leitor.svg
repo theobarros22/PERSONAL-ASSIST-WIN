@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
+<title>Leitura Inteligente</title>
+<defs><linearGradient id="plate" x2="1" y2="1"><stop stop-color="#3A337C"/><stop offset="1" stop-color="#171736"/></linearGradient><linearGradient id="ink" x2="1" y2="1"><stop stop-color="#FFEABA"/><stop offset="1" stop-color="#FFB277"/></linearGradient></defs>
+<rect x="2" y="2" width="124" height="124" rx="33" fill="url(#plate)" stroke="#7062BE" stroke-width="3"/>
+<path fill="url(#ink)" d="M18 37q23-2 42 12v53Q40 89 18 91zM110 37q-23-2-42 12v53q20-13 42-11z"/>
+<path d="M49 27v5m15-15v16m15-6v5" stroke="white" stroke-width="7" stroke-linecap="round"/>
+</svg>
