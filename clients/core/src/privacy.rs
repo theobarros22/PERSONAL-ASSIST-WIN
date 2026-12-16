@@ -81,6 +81,29 @@ fn intersect(a: [f64; 4], b: [f64; 4]) -> Option<[f64; 4]> {
     (x2 > x1 && y2 > y1).then_some([x1, y1, x2 - x1, y2 - y1])
 }
 
+/// Visible parts of the bound process inside the last crop, in encoded pixels.
+pub(crate) fn window_rects(
+    target: TargetBinding,
+    windows: &[WindowInfo],
+    region: [f64; 4],
+    frame: [u32; 2],
+) -> Vec<[i64; 4]> {
+    let scale = [frame[0] as f64 / region[2], frame[1] as f64 / region[3]];
+    windows
+        .iter()
+        .filter(|w| w.owner == target && w.on_screen)
+        .filter_map(|w| intersect(w.rect, region))
+        .filter_map(|r| {
+            let x = (r[0] - region[0]) * scale[0];
+            let y = (r[1] - region[1]) * scale[1];
+            let right = (x + r[2] * scale[0]).ceil().min(frame[0] as f64) as i64;
+            let bottom = (y + r[3] * scale[1]).ceil().min(frame[1] as f64) as i64;
+            let (left, top) = (x.floor() as i64, y.floor() as i64);
+            (right > left && bottom > top).then_some([left, top, right - left, bottom - top])
+        })
+        .collect()
+}
+
 /// Windows lists windows topmost first. For the first visible window of
 /// this app instance, pick the display showing the largest part of it.
 /// On equal areas keep the earlier display (primary first).
@@ -444,4 +467,27 @@ mod tests {
             None
         );
     }
+}
+
+#[test]
+fn guard_rects_exclude_minimized_foreign_and_off_crop_windows() {
+    let target = TargetBinding { pid: 3, start_time: 40 };
+    let region = [-200.0, 10.0, 200.0, 100.0];
+    let frame = [100, 50];
+    let mut w = WindowInfo {
+        owner: target,
+        rect: [-220.0, 20.0, 80.0, 50.0],
+        on_screen: true,
+    };
+    let rects = |win: &WindowInfo| window_rects(target, std::slice::from_ref(win), region, frame);
+    assert_eq!(rects(&w), vec![[0, 5, 30, 25]]);
+    w.on_screen = false;
+    assert!(rects(&w).is_empty());
+    w.on_screen = true;
+    assert_eq!(rects(&w), vec![[0, 5, 30, 25]]);
+    w.owner.start_time += 1;
+    assert!(rects(&w).is_empty());
+    w.owner = target;
+    w.rect[0] = 2.0;
+    assert!(rects(&w).is_empty());
 }

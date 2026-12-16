@@ -62,8 +62,18 @@ def _lit_outside_rects(g: Image.Image, rects: list[list[int]], pad: int = 6) -> 
     return ImageChops.multiply(lit, keep).histogram()[255] / max(1, outside)
 
 
-def _rects(rects) -> list[list[int]]:
-    return [list(map(int, r)) for r in rects if isinstance(r, list) and len(r) == 4 and r[2] > 0 and r[3] > 0]
+def _rects(rects, size=None) -> list[list[int]]:
+    if not isinstance(rects, (list, tuple)):
+        return []
+    valid = []
+    for r in rects:
+        if not isinstance(r, (list, tuple)) or len(r) != 4 or any(type(v) is not int for v in r):
+            return []
+        x, y, w, h = r
+        if min(x, y) < 0 or min(w, h) <= 0 or (size and (x + w > size[0] or y + h > size[1])):
+            return []
+        valid.append(list(r))
+    return valid
 
 
 class FrameGuard:
@@ -83,8 +93,6 @@ class FrameGuard:
         self.by_size: dict[tuple[int, int], list[list[int]]] = {}
         self.unknown: tuple[int, int] | None = None
         self.any_size = _rects(rects or []) if size is None else []  # rects valid for every size (tests)
-        if size is not None:
-            self.learn(size, rects or [])
         self.limit = limit
         self.passed = 0
         self.blocked = 0  # failed the check against known rects (trips the guard)
@@ -95,27 +103,39 @@ class FrameGuard:
         self.worst = 0.0
         self.log: list[tuple[int, int, float, bool]] = []  # (w, h, lit outside, passed), first 64 frames
 
+        if size is not None:
+            self.learn(size, rects or [])
+
     def held_too_long(self) -> bool:
         """Trip if the current run of held frames is older than the limit,
         even when no new frame has arrived to notice it."""
         if not self.tripped and self.held_since is not None and time.monotonic() - self.held_since > self.max_held_s:
-            self.tripped = f"frames held (unknown size) for over {self.max_held_s:g} s"
+            self.tripped = f"frames held (unconfirmed window geometry) for over {self.max_held_s:g} s"
         return bool(self.tripped)
 
     def learn(self, size, rects) -> None:
-        r = _rects(rects)
-        if r and isinstance(size, (list, tuple)) and len(size) == 2:
-            self.by_size[(int(size[0]), int(size[1]))] = r
-            if self.unknown == tuple(size):
-                self.unknown = None
+        if self.held_too_long() or not isinstance(size, (list, tuple)) or len(size) != 2:
+            return
+        if any(type(d) is not int or d <= 0 for d in size):
+            return
+        key = tuple(size)
+        # An empty entry revokes just this geometry, including any test fallback.
+        self.by_size[key] = _rects(rects, key)
+        if not self.by_size[key]:
+            self.unknown = key
+            if self.held_since is None:
+                self.held_since = time.monotonic()
+        elif self.unknown == key:
+            self.unknown = None
+            self.held_since = None
 
     def __call__(self, jpeg: bytes) -> bool:
-        if self.tripped:
+        if self.held_too_long():
             self.blocked += 1
             return False
         with Image.open(BytesIO(jpeg)) as im:
             size = im.size
-            rects = self.by_size.get(size) or self.any_size
+            rects = self.by_size.get(size, self.any_size)
             frac = _lit_outside_rects(im.convert("L"), rects) if rects else 1.0
         ok = bool(rects) and frac <= self.limit
         if len(self.log) < 64:
@@ -126,8 +146,6 @@ class FrameGuard:
             self.held += 1
             if self.held_since is None:
                 self.held_since = now
-            elif now - self.held_since > self.max_held_s:
-                self.tripped = f"frames held (unknown size {size[0]}x{size[1]}) for over {self.max_held_s:g} s"
             return False
         self.held_since = None
         self.worst = max(self.worst, frac)

@@ -8,6 +8,8 @@ Baseline observed on 16/12/2026 · `2112113` · [Parity contract](PARIDADE.md) �
 
 **Frame origin.** With `capture.origin`, the client sends `generation` and `reused` alongside the sequence. A fresh read may have identical pixels. If any window in a composite comes from cache, the generation stays the same and the image cannot confirm an action. The engine waits for matching metadata before releasing pixels and discounts known capture-to-send time. Older clients remain compatible without proof of origin. OS buffering, transport delays and switching away and back between observations remain limitations.
 
+**V2 window guard.** For private sessions the Windows AX query re-enumerates visible windows of the bound process and maps the visible parts to pixels of the last crop. Empty or invalid lists revoke that resolution. The guard holds frames until valid confirmation. After 2 s the run is permanently blocked even without new frames. Expect true, false, true in the probe. The extra guard is installed by the private benchmark in `bench_live.py`. Native capture still enforces the mask. Enumeration may change between queries. A real minimization with no new query or frame remains unverified.
+
 The measurements are local and synthetic. The probe does not capture the desktop, contact providers or inject input.
 
 ## Repeat before changing the product
@@ -73,4 +75,4 @@ Each row is an independent PR or a short series. V1 is complete within the limit
 
 ## Prompt for the executor agent
 
-> Implement V2 in the window guard in a separate PR. Test losing and restoring the window, different resolutions and timeout. Preserve V1, tray and reader.
+> Validate V2 in an authorized fixture window, including minimization, restoration, multiple displays and scaling changes. Check whether a final query arrives when capture stops. Do not inject input. Record limitations before expanding coverage.

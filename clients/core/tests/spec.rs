@@ -194,6 +194,7 @@ fn client_payloads_fit_the_spec() {
             app: None,
             elements: els,
             frame: Some([10, 10]),
+            windows: Some(vec![[0, 0, 10, 10]]),
         },
     );
     assert_eq!(serde_json::to_value(NackScope::UserInput).unwrap(), json!("user-input"));

@@ -119,3 +119,68 @@ def test_lit_outside_share_uses_only_pixels_outside_the_box():
     Image.new("RGB", (2, 2), "white").save(b, "JPEG", quality=100)
     # One pixel is inside the (inclusive) box; the other three are all lit.
     assert lit_outside(b.getvalue(), (0, 0, 0, 0)) == pytest.approx(1.0, abs=0.05)
+
+
+@pytest.mark.parametrize("lost", [[], None, [[0, 0, 0, 1]], [[0, 0, 401, 1]], [[False, 0, 1, 1]],
+                                  [[250, 150, 130, 130], "broken"]])
+def test_guard_revokes_only_affected_size_even_with_fallback(lost):
+    allowed = [[250, 150, 130, 130]]
+    g = FrameGuard(allowed)
+    g.learn((400, 300), allowed)
+    g.learn((800, 600), allowed)
+    image = jpeg(app_only)
+    assert g(image)
+    g.learn([400, 300], lost)
+    assert not g(image) and g.unknown == (400, 300)
+    assert g.by_size[(800, 600)] == allowed
+    g.learn((800, 600), allowed)
+    assert not g(image)
+    g.learn([400, 300], allowed)
+    assert g(image) and g.unknown is None and not g.tripped
+
+
+def test_minimized_window_timeout_cannot_be_reset_by_empty_updates_or_late_restore(monkeypatch):
+    import freefall.privacy as privacy
+
+    now = [10.0]
+    monkeypatch.setattr(privacy.time, "monotonic", lambda: now[0])
+    allowed = [[250, 150, 130, 130]]
+    g = FrameGuard(allowed, (400, 300))
+    g.learn([400, 300], [])
+    now[0] += 1.5
+    g.learn([400, 300], [])
+    now[0] += 0.6
+    g.learn([400, 300], allowed)
+    assert g.tripped and not g(jpeg(app_only))
+
+
+def test_ax_empty_response_holds_pixels_until_window_is_relearned():
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    from freefall.config import Config
+    from freefall.server.session import HEADER, Session
+
+    async def run():
+        s = Session(Config(provider="fake:scripted"))
+        allowed = [[250, 150, 130, 130]]
+        s.frame_guard = FrameGuard(allowed, (400, 300))
+        s.request = AsyncMock(side_effect=[
+            {"frame": [400, 300], "windows": []},
+            {"frame": [400, 300], "windows": allowed},
+        ])
+        image = jpeg(app_only)
+        s.media(HEADER.pack(1, 1, 1) + image)
+        s.capabilities.add("capture.origin")
+        s.media(HEADER.pack(1, 1.5, 2) + image)
+        assert s._pending_frame is not None
+        await s.ax_query()
+        assert s._pending_frame is None
+        s.media(HEADER.pack(1, 2, 3) + image)
+        assert s.ring.seq == 1
+        await s.guard_refresh
+        s.media(HEADER.pack(1, 3, 4) + image)
+        await s.receive('{"type":"media.frame.meta","data":{"seq":4,"generation":3,"reused":false}}')
+        assert s.ring.seq == 4 and s.frame_guard.held == 1
+
+    asyncio.run(run())
