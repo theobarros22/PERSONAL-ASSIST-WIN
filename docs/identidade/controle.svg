@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img">
+<title>controle</title>
+<rect width="64" height="64" rx="17" fill="#0D233E"/>
+<g stroke="#CEB8FF" color="#CEB8FF" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10q8 7 19 8v13q-1 15-19 23-18-8-19-23V18q11-1 19-8Z"/><path d="m23 32 6 6 12-13"/></g>
+</svg>

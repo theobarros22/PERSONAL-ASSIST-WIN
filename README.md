@@ -1,20 +1,55 @@
+![Personal Assist Win para Windows x64. Sua voz, sua tela, no seu ritmo.](docs/identidade/capa.svg)
+
 # Personal Assist Win
 
-Assistente de voz, tela e leitura para Windows x64. O cliente nativo em Rust conversa com o motor Python local pelo endereço de loopback. A leitura em voz alta também funciona de forma independente.
+**Ouça um texto enquanto estuda, faça uma pergunta por voz ou peça orientação sobre uma janela do Windows.** Você pode usar o leitor sozinho ou abrir o assistente pela bandeja do sistema.
 
-**Estado** • Versão de desenvolvimento. O [plano Windows](docs/WINDOWS.md) separa os recursos existentes dos testes que ainda exigem um PC. A [CI](.github/workflows/ci.yml) roda exclusivamente em Windows.
+[Experimentar a leitura](#experimente-a-leitura) · [Testar sem controlar o computador](#testar-sem-controlar-o-computador) · [Ver o plano](docs/WINDOWS.md) · [Contribuir](CONTRIBUTING.md)
 
-## Comece aqui
+> **Windows x64 · Em desenvolvimento.** O projeto está em validação. Mantenha sua instalação de uso diário separada. Acesso ao código e às discussões requer convite enquanto o repositório for privado.
 
-**[Contrato de paridade](docs/PARIDADE.md)** · [478 casos para comprovar no Windows](docs/CASOS-WINDOWS.md). Ainda não substitua sua instalação de uso diário.
+## O que você pode fazer
 
-- [Medição do fluxo simulado no Windows](BENCHMARKS.md)
-- [Instruções para o agente executor](AGENTS.md)
-- [Cliente, bandeja, voz e consentimento](clients/windows/README.md)
-- [Contrato da sessão](protocol/README.md)
-- [Plano da Leitura Inteligente](docs/superpowers/plans/2026-12-16-leitura-inteligente.md)
-- [Prompt do Claude Code para validar a L1](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md)
-- [Testes manuais e acessibilidade](docs/superpowers/plans/leitura-inteligente/VALIDACAO.md)
+Para testar voz, tela e controle, comece pelo [guia de configuração da bandeja e do provedor](clients/windows/README.md). O modo de orientação (`guide`) serve para pedir instruções. O modo Drive permite agir com sua autorização. Se manter um atalho pressionado for difícil, o cliente de linha de comando aceita pedidos escritos com `--text`. Para ouvir um texto, basta o leitor.
+
+| Recurso | Experimente | O que vale saber |
+| --- | --- | --- |
+| <img src="docs/identidade/leitura.svg" alt="" width="32"> **Leitura** | Cole um texto, escolha uma voz e acompanhe a frase destacada. | O leitor usa vozes instaladas no Windows. Funciona sem internet, conta ou chave de API. |
+| <img src="docs/identidade/voz.svg" alt="" width="32"> **Voz** | Com a bandeja configurada, segure **Ctrl + Espaço**, fale e solte para enviar. | O microfone e a transcrição precisam estar configurados. O provedor pode cobrar pelo uso. |
+| <img src="docs/identidade/tela.svg" alt="" width="32"> **Tela** | No modo de orientação, pergunte onde fica um comando em uma janela de teste. | Confira o que será compartilhado. Use conteúdo fictício ao experimentar. |
+| <img src="docs/identidade/controle.svg" alt="" width="32"> **Controle** | Ao receber um pedido de permissão, confira o resumo e decida se quer prosseguir. | O modo Drive pede autorização para usar mouse e teclado. Pressione **Esc duas vezes** para interromper a sessão. |
+
+## Experimente a leitura
+
+O leitor ainda não tem um download publicado no GitHub. Se você participa dos testes e não programa, peça à equipe uma cópia de teste e a identificação da versão. Com a cópia em mãos, abra `freefall-reader.exe`.
+
+Se está começando pelo código, [prepare o ambiente](#preparar-um-ambiente-de-desenvolvimento) e [compile os executáveis](#compilar-o-leitor-e-o-assistente). A primeira versão do leitor (L1) é um executável separado do instalador do assistente (MSI).
+
+1. Cole o trecho abaixo e escolha uma voz em português do Brasil. Se não houver uma, procure **Adicionar vozes** em **Configurações → Hora e idioma → Fala** no Windows.
+2. Pressione **Ouvir**. Escute a sequência das frases. Se usar o destaque visual, confira se ele acompanha a fala.
+3. Experimente **Pausar**, **Continuar** e **Repetir frase**. Use **Parar** para encerrar.
+
+> Hoje vou estudar em blocos curtos. Primeiro, escuto uma ideia. Depois, faço uma pausa e explico o que entendi com minhas palavras.
+
+A primeira versão lê **texto colado**. A extração automática de páginas e documentos está no [plano da Leitura Inteligente](docs/superpowers/plans/2026-12-16-leitura-inteligente.md). Ainda precisamos validar a experiência com NVDA, escala de 200%, alto contraste, voz em inglês e sessões de 30 minutos.
+
+## Como o assistente funciona
+
+O [cliente Windows em Rust](clients/windows/README.md) cuida da bandeja, do microfone, da captura e das permissões. Ele conversa pelo [canal de sessão local](protocol/README.md) com o motor Python no mesmo PC. O motor interpreta o pedido e devolve orientações ou ações ao cliente.
+
+**Privacidade.** A conexão local entre cliente e motor não garante que todo o processamento aconteça no PC. Conforme o modo e o provedor, áudio, texto ou imagens podem sair da máquina. Antes de usar o assistente, confira o provedor e as janelas que podem ser vistas. Para ouvir um texto sem esse fluxo, abra apenas o leitor.
+
+## Ajude a construir
+
+Uma boa primeira contribuição pode ser testar se o leitor permite retomar uma aula sem perder a frase, explicar onde a instalação travou ou escrever um teste que reproduza uma falha. O [guia de contribuição](CONTRIBUTING.md) traz exemplos e um modelo de relato.
+
+| Para conhecer | Abra |
+| --- | --- |
+| O que já existe e como comprovar | [Contrato de paridade](docs/PARIDADE.md) · [Inventário de 478 casos](docs/CASOS-WINDOWS.md) |
+| A próxima melhoria na verificação de tela | [Visão, voz e rotinas](docs/VISAO-E-ROTINAS.md) · [Missão V1 de verificação visual](docs/VISAO-E-ROTINAS.md#prompt-para-o-agente-executor) |
+| Como testar a leitura | [Roteiro de acessibilidade](docs/superpowers/plans/leitura-inteligente/VALIDACAO.md) · [Missão de validação L1](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md) |
+| Como trabalhar na base | [Regras do projeto](AGENTS.md) · [Medições do fluxo simulado](BENCHMARKS.md) · [CI em Windows](.github/workflows/ci.yml) |
+| Como usar os símbolos do projeto | [Identidade visual e ícones](docs/identidade/README.md) |
 
 ## Preparar um ambiente de desenvolvimento
 
@@ -39,6 +74,18 @@ cargo test --locked --manifest-path clients/Cargo.toml --workspace
 ```
 
 O teste de desktop permanece desativado. Alguns testes usam um modelo falso, outros simulam interfaces. Confira os casos ignorados antes de informar cobertura.
+
+### Diagnóstico sem microfone, captura ou rede
+
+Com o ambiente pronto, veja como o motor reage a uma tela simulada. O comando não envia entradas ao Windows.
+
+```powershell
+$env:PYTHONPATH = "$PWD\src"
+$env:FREEFALL_WINDOWS_E2E = "0"
+& .\.venv\Scripts\python.exe scripts\probe_windows.py
+```
+
+O resultado é um JSON. Compare o campo `check` com o [caso V1](docs/VISAO-E-ROTINAS.md). O código de saída zero indica que o diagnóstico terminou, inclusive quando ele reproduz uma falha.
 
 ## Compilar o leitor e o assistente
 
