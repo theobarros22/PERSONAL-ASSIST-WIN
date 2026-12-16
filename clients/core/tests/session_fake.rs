@@ -1186,3 +1186,18 @@ fn without_an_overlay_the_marks_are_acknowledged_as_no_input() {
     assert_eq!(r[0]["observed"]["via"], json!("noop"), "{}", r[0]);
     assert!(h.posted.borrow().is_empty());
 }
+
+#[test]
+fn origin_counts_captures_not_transmissions_or_pixel_changes() {
+    let (mut c, mut brain, h) = session(Mode::DryRun, false);
+    for (seq, reused, generation) in [(1, false, 1), (2, true, 1), (3, false, 2)] {
+        *h.reused.borrow_mut() = reused;
+        assert!(c.capture_once().unwrap());
+        assert_eq!(brain.expect("media")["seq"], seq);
+        let meta = brain.expect("media.frame.meta");
+        assert_eq!(meta["seq"], seq);
+        assert_eq!(meta["generation"], generation);
+        assert_eq!(meta["reused"], reused);
+        assert_eq!(meta.get("captured").is_none(), reused);
+    }
+}

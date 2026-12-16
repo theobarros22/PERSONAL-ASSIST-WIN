@@ -151,7 +151,8 @@ impl Stream {
     /// The newest frame: drain what Windows queued, keep the last, read it
     /// back. Waits for the first frame; later, an unchanged screen reuses the
     /// previous one.
-    fn latest(&mut self, d3d: &D3d) -> Result<&Bgra, String> {
+    fn latest(&mut self, d3d: &D3d) -> Result<(&Bgra, bool), String> {
+        let mut reused = true;
         let deadline = Instant::now()
             + if self.last.is_none() {
                 FIRST_FRAME_WAIT
@@ -187,6 +188,7 @@ impl Stream {
                         self.size = content;
                     }
                     self.last = Some(img?);
+                    reused = false;
                 }
             }
             if self.last.is_some() || Instant::now() >= deadline {
@@ -196,6 +198,7 @@ impl Stream {
         }
         self.last
             .as_ref()
+            .map(|img| (img, reused))
             .ok_or_else(|| "capture: Windows.Graphics.Capture sent no frame".into())
     }
 }
@@ -293,7 +296,7 @@ impl WinCapture {
         self.monitors = fresh;
     }
 
-    fn monitor_stream(&mut self, display: u32) -> Result<(&Bgra, [i32; 4]), String> {
+    fn monitor_stream(&mut self, display: u32) -> Result<(&Bgra, [i32; 4], bool), String> {
         self.refresh_layout();
         let m = *self
             .monitors
@@ -307,11 +310,11 @@ impl WinCapture {
             self.streams.insert(key, Stream::open(&self.d3d, item)?);
         }
         let d3d = &self.d3d;
-        let img = self.streams.get_mut(&key).unwrap().latest(d3d)?;
-        Ok((img, m.rect))
+        let (img, reused) = self.streams.get_mut(&key).unwrap().latest(d3d)?;
+        Ok((img, m.rect, reused))
     }
 
-    fn window_image(&mut self, hwnd: isize) -> Result<&Bgra, String> {
+    fn window_image(&mut self, hwnd: isize) -> Result<(&Bgra, bool), String> {
         if !self.streams.contains_key(&hwnd) {
             // SAFETY: a top-level window handle of the bound target, checked by the caller.
             let item: GraphicsCaptureItem =
@@ -322,13 +325,14 @@ impl WinCapture {
         self.streams.get_mut(&hwnd).unwrap().latest(d3d)
     }
 
-    fn encode(&self, img: Bgra, owner: Option<TargetBinding>) -> Result<Frame, String> {
+    fn encode(&self, img: Bgra, owner: Option<TargetBinding>, reused: bool) -> Result<Frame, String> {
         let img = frame::downscale(img, frame::MAX_WIDTH);
         Ok(Frame {
             jpeg: self.jpeg.encode(&img)?,
             width: img.width,
             height: img.height,
             owner,
+            reused,
         })
     }
 }
@@ -380,9 +384,9 @@ impl Capture for WinCapture {
     fn grab(&mut self, display: u32, plan: &CapturePlan) -> Result<Frame, String> {
         let Some(keep) = &plan.keep else {
             // Full screen: the monitor, cropped to the plan's region.
-            let (img, rect) = self.monitor_stream(display)?;
+            let (img, rect, reused) = self.monitor_stream(display)?;
             let img = frame::crop(img, [rect[0] as f64, rect[1] as f64], plan.region)?;
-            return self.encode(img, None);
+            return self.encode(img, None, reused);
         };
         // Private mode: only the bound instance's own windows, each from its
         // own capture item. Anything missing fails closed.
@@ -409,8 +413,10 @@ impl Capture for WinCapture {
         let live: Vec<isize> = wanted.iter().map(|(h, _, _)| *h).collect();
         self.streams.retain(|k, _| *k < 0 || live.contains(k));
         let mut images: Vec<(Bgra, [f64; 4], [f64; 4])> = Vec::new();
+        let mut reused = false;
         for (hwnd, rect, part) in wanted {
-            let img = self.window_image(hwnd)?.clone();
+            let (img, cached) = self.window_image(hwnd)?;
+            let img = img.clone();
             // Checked again after the read: a Store frame can be handed to
             // another app between the check above and the capture. Its pixels
             // are dropped, never composited.
@@ -419,6 +425,8 @@ impl Capture for WinCapture {
                 self.streams.remove(&hwnd);
                 continue;
             }
+            // A mixed composition cannot prove that the whole target was recaptured.
+            reused |= cached;
             images.push((img, rect, part));
         }
         if images.is_empty() {
@@ -433,6 +441,6 @@ impl Capture for WinCapture {
             })
             .collect();
         let img = frame::composite(plan.region, &layers);
-        self.encode(img, Some(target))
+        self.encode(img, Some(target), reused)
     }
 }

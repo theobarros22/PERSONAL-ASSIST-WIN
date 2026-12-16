@@ -120,6 +120,8 @@ class FrameRing:
 
 
 def shows_after(f: Frame, t: float, client_t: float | None) -> bool:
+    if f.meta.get("reused"):
+        return False
     captured = f.meta.get("captured")
     if client_t is not None and isinstance(captured, (int, float)) and not isinstance(captured, bool):
         return captured > client_t

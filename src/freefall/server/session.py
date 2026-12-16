@@ -220,6 +220,8 @@ class Session:
         self.id = "s_" + uuid.uuid4().hex
         self.clock = SessionClock()
         self.ring = FrameRing(cfg.ring_size)
+        self._pending_frame: Frame | None = None
+        self._capture_generation = 0
         self._validated_jpeg: tuple[bytes, int, int] | None = None
         self.tasks = TaskStore()
         self.mode = "dry-run"
@@ -477,6 +479,10 @@ class Session:
             self.audio.extend(payload)
             self.feed_early(payload)
             return
+        if self._pending_frame is not None:
+            if seq <= self._pending_frame.seq:
+                raise ValueError("invalid pending frame sequence")
+            self._pending_frame = None  # a later binary supersedes unpaired pixels
         if kind != 1 or (self.ring.newest() and seq <= self.ring.seq):
             raise ValueError("invalid frame kind or sequence")
         # An exact heartbeat can share the last accepted JPEG and its decoded
@@ -515,17 +521,16 @@ class Session:
         if self.cfg.ring_size:
             self._validated_jpeg = (payload, w, h)
         prev = self.ring.newest()
-        self.ring.push(
-            Frame(
-                payload,
-                w,
-                h,
-                self.clock.now(),
-                changed=not prev or prev.jpeg != payload,
-                meta={"client_ts": ts, "display": self.display},
-            ),
-            seq=seq,
+        frame = Frame(
+            payload, w, h, self.clock.now(), seq=seq,
+            changed=not prev or prev.jpeg != payload,
+            meta={"client_ts": ts, "display": self.display},
         )
+        if "capture.origin" in self.capabilities:
+            # Binary arrives first. Never wake a check before its origin is known.
+            self._pending_frame = frame
+        else:
+            self.ring.push(frame, seq=seq)
 
     def guard_tripped(self):
         return self.frame_guard is not None and bool(self.frame_guard.tripped)
@@ -618,24 +623,47 @@ class Session:
                     "display" in d and (type(d["display"]) is not int or not 0 <= d["display"] <= 0xFFFFFFFF)
                 ):
                     raise ValueError("invalid frame metadata")
-                for f in self.ring.latest(self.cfg.ring_size):
-                    if f.seq == d["seq"]:
-                        f.meta.update(
-                            {k: d[k] for k in ("display", "scale", "changed_rect", "region", "windows") if k in d}
-                        )
-                        # When the pixels were captured (client clock). Only a
-                        # real time at or before the frame's own `ts` counts:
-                        # _settle trusts it to place the frame after an input.
-                        cap = d.get("captured")
-                        ts = f.meta.get("client_ts")
-                        if (
-                            isinstance(cap, (int, float))
-                            and not isinstance(cap, bool)
-                            and math.isfinite(cap)
-                            and isinstance(ts, (int, float))
-                            and cap <= ts
-                        ):
-                            f.meta["captured"] = float(cap)
+                if "capture.origin" in self.capabilities:
+                    frame = self._pending_frame
+                    if frame is None or frame.seq != d["seq"]:
+                        return
+                    self._pending_frame = None
+                    gen, reused = d.get("generation"), d.get("reused")
+                    if type(gen) is not int or not 0 < gen <= 0xFFFFFFFF or type(reused) is not bool:
+                        return
+                    if reused:
+                        if gen != self._capture_generation:
+                            return
+                        frame.changed = False
+                    elif gen <= self._capture_generation:
+                        return
+                    self._capture_generation = gen
+                    frame.meta.update(generation=gen, reused=reused)
+                    candidates = [frame]
+                else:
+                    candidates = self.ring.latest(self.cfg.ring_size)
+                for f in candidates:
+                    if f.seq != d["seq"]:
+                        continue
+                    f.meta.update(
+                        {k: d[k] for k in ("display", "scale", "changed_rect", "region", "windows") if k in d}
+                    )
+                    # When the pixels were captured (client clock). Only a
+                    # real time at or before the frame's own `ts` counts:
+                    # _settle trusts it to place the frame after an input.
+                    cap = None if f.meta.get("reused") else d.get("captured")
+                    ts = f.meta.get("client_ts")
+                    if (
+                        isinstance(cap, (int, float))
+                        and not isinstance(cap, bool)
+                        and math.isfinite(cap)
+                        and isinstance(ts, (int, float))
+                        and cap <= ts
+                    ):
+                        f.meta["captured"] = float(cap)
+                    if "capture.origin" in self.capabilities:
+                        self.ring.push(f, seq=f.seq)
+                        return
                 # Readers wake on a push; this frame may only match now that
                 # its capture time is known (_settle, ring.shows_after).
                 self.ring.notify()

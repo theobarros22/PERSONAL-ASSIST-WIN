@@ -6,7 +6,7 @@ Base observada em 16/12/2026 · `2112113` · [Contrato de paridade](PARIDADE.pt-
 
 **V1 implementada no Live.** Depois de uma ação, [check](../src/freefall/live/agent.py#L633) exige uma imagem recebida mais de 150 ms após o retorno do comando. Se nenhum quadro atender ao critério em 1,2 s de espera, a resposta é inconclusiva, sem chamar o avaliador nem repetir a ação. No ensaio local, espere `check.1.model_received = []` e nenhuma resposta para 1,0 s, depois `check.2.model_received = [2]` e `yes` para 2,3 s. A tabela registra o diagnóstico original.
 
-**Limite e próximo PR.** [O servidor](../src/freefall/server/session.py#L518) registra a hora de recebimento. Um JPEG reenviado do cache pode parecer recente. Identifique cada captura e seu reúso no cliente Windows e no protocolo. Teste tanto o reenvio com sequência nova quanto a captura legítima de uma tela estática. A comparação atual pode deixar passar uma troca de alvo com retorno entre observações. Separe essa mudança dos testes de proteção de janela da V2.
+**Origem das imagens.** Com `capture.origin`, o cliente informa `generation` e `reused` junto à sequência. Uma leitura nova pode repetir os mesmos pixels. Se qualquer janela da composição vier do cache, a geração fica igual e a imagem não comprova o resultado da ação. O motor aguarda os metadados correspondentes antes de liberar os pixels e desconta o tempo conhecido entre captura e envio. Clientes antigos continuam compatíveis, sem prova da origem. A fila do sistema, o transporte e uma troca de alvo com retorno entre observações ainda podem afetar a confirmação.
 
 As medições são locais e sintéticas. O ensaio usa dados simulados, sem captura de tela, chamadas a provedores ou injeção de comandos.
 
@@ -71,4 +71,4 @@ Cada linha é um PR independente ou uma série curta. V1 concluída dentro dos l
 
 ## Prompt para o agente executor
 
-> V1 implementada. Leia AGENTS.md, README.pt-BR.md e docs/PARIDADE.pt-BR.md. Crie uma branch da main atualizada. Prepare um PR separado para identificar a origem das capturas do Windows em P03/P09. Rastreie o cache em capture.rs, os metadados do protocolo e a recepção em session.py. Preserve os clientes antigos e documente o que é possível confirmar sobre seus quadros. Simule reenvio com sequência nova, recaptura estática, falha de captura e troca de alvo. Preserve os testes da V1. Registre resultados e limites no PR. Mantenha intactos o leitor, a bandeja, as credenciais e a proteção de janela da V2. Aguarde autorização para o merge.
+> Implemente a V2 no filtro de janela em um PR separado. Teste perda e retorno da janela, resolução diferente e bloqueio após o prazo. Preserve a V1, a bandeja e o leitor.
