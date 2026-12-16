@@ -10,7 +10,6 @@ import socket
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
 
 import pytest
 
@@ -22,11 +21,15 @@ pytestmark = pytest.mark.skipif(not SCRIPT.exists(), reason="needs scripts/bench
 
 
 @pytest.fixture(autouse=True)
-def restore_environment():
-    # Preserve Windows case-insensitive environment lookup for SystemRoot.
-    # Restore any keys removed and fake timings set by the benchmark.
-    with patch.dict(os.environ):
-        yield
+def restore_environment(monkeypatch):
+    # Only isolate keys used by _run_all. Clearing the whole environment on
+    # Windows can drop empty Git config values needed by later subprocesses.
+    for key in list(os.environ):
+        if key.endswith("_API_KEY"):
+            monkeypatch.delenv(key)
+    for suffix in ("SCRIPT_FILE", "TTFT_MS", "CHUNK_MS", "DECIDE_MS", "ANSWERS"):
+        key = f"FREEFALL_FAKE_{suffix}"
+        monkeypatch.setenv(key, os.environ.get(key, ""))
 
 
 @pytest.fixture(scope="module")
