@@ -1,5 +1,7 @@
 <!-- Copyright (c) 2026 Freefall contributors | SPDX-License-Identifier: MIT -->
 
-# Coordenação do leitor Windows
+**English** · [Português (Brasil)](AVISO-CLAUDE-CODE.pt-BR.md)
 
-A L1 existe e é independente do brain. Coordene pelo [repositório do produto](https://github.com/theobarros22/PERSONAL-ASSIST-WIN). Consulte os PRs abertos e siga o [roteiro de validação](PROMPT-COMPLETO-CLAUDE-CODE-L1.md). Reserve mudanças de integração com a bandeja e o instalador para PRs separados. Não misture validação e L2.
+# Windows reader coordination
+
+L1 exists and works independently of the engine. Coordinate in the [product repository](https://github.com/theobarros22/PERSONAL-ASSIST-WIN). Check open PRs and follow the [validation instructions](PROMPT-COMPLETO-CLAUDE-CODE-L1.md). Keep tray and installer integration in separate PRs. Keep validation separate from L2.

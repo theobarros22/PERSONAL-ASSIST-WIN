@@ -1,12 +1,26 @@
-# Inventário de comportamentos do cliente Windows
+# Windows client behavior inventory
+
+[English](#english) · [Português (Brasil)](#português-brasil)
+
+## English
+
+This inventory tracks **478 test declarations in 65 groups**. Their names capture intent, with platform details adapted. They are neither executable tests nor proof of parity. Keep platform-specific implementations out of this list.
+
+To close an item, reproduce the trigger and failure condition. Record expected and observed results, link the executable test and evidence in the PR, then check the box. Keep each case ID stable. If there is no direct equivalent, document the decision and provide an alternative guarantee. Skips, missing tests and early returns do not count as passes.
+
+Use the [parity contract](PARIDADE.md). Preserve IDs when combining cases in a parameterized test.
+
+## Português (Brasil)
+
+### Inventário de comportamentos do cliente Windows
 
 Este inventário acompanha **478 declarações de teste em 65 grupos**. Os identificadores descrevem a intenção de origem, com nomes de plataforma adaptados. Não são testes executáveis nem prova de equivalência. Não importar implementações específicas de outro sistema.
 
 Para fechar um item, reproduza o estímulo e a condição de falha, registre o resultado esperado e o observado, vincule teste executável e evidência no PR e marque o item com [x]. O código de cada caso é estável. Uma regra sem equivalente direto precisa de decisão documentada e de uma garantia substituta. Não conte como sucesso um teste ignorado, ausente ou que retorna cedo.
 
-Use o [contrato de paridade](PARIDADE.md). Preserve os identificadores mesmo ao agrupar vários casos no mesmo teste parametrizado.
+Use o [contrato de paridade](PARIDADE.pt-BR.md). Preserve os identificadores mesmo ao agrupar vários casos no mesmo teste parametrizado.
 
-## A — Instalação, bandeja e configuração
+## A — Setup, tray and configuration / Instalação, bandeja e configuração
 
 ### TaskbarActivity
 
@@ -177,7 +191,7 @@ Use o [contrato de paridade](PARIDADE.md). Preserve os identificadores mesmo ao 
 - [ ] W114 · `keyAnswersAreRememberedBrieflyAndClearedOnSave`
 - [ ] W115 · `severalKeyboardsMoveTheDefaultTalkShortcut`
 
-## B — Sessão, segurança e prioridade humana
+## B — Session, safety and human priority / Sessão, segurança e prioridade humana
 
 ### Client
 
@@ -338,7 +352,7 @@ Use o [contrato de paridade](PARIDADE.md). Preserve os identificadores mesmo ao 
 - [ ] W240 · `aNewSessionNumbersFromOneAgain`
 - [ ] W241 · `memoryIsBoundedOldestFirst`
 
-## C — Tela, navegação e acessibilidade
+## C — Screen, navigation and accessibility / Tela, navegação e acessibilidade
 
 ### AXSearch
 
@@ -441,7 +455,7 @@ Use o [contrato de paridade](PARIDADE.md). Preserve os identificadores mesmo ao 
 - [ ] W302 · `aPopoverInAPlainWindowOrAMenuOfTheAppHasNoDialogText`
 - [ ] W303 · `aMenuInASheetTakesTheNearestDialog`
 
-## D — Voz, texto e continuidade
+## D — Voice, text and continuity / Voz, texto e continuidade
 
 ### LiveReconnectFailure
 
@@ -510,7 +524,7 @@ Use o [contrato de paridade](PARIDADE.md). Preserve os identificadores mesmo ao 
 - [ ] W345 · `unknownModelsAndLinesAreIgnored`
 - [ ] W346 · `theDefaultIsTheBrainsDefault`
 
-## E — Guia e desenho
+## E — Guidance and drawing / Guia e desenho
 
 ### DrawClient
 
@@ -583,7 +597,7 @@ Use o [contrato de paridade](PARIDADE.md). Preserve os identificadores mesmo ao 
 - [ ] W401 · `showLinesPlanNoEvents`
 - [ ] W402 · `scriptedProviderMayGuide`
 
-## F — Tarefas, memória e rotinas
+## F — Tasks, memory and routines / Tarefas, memória e rotinas
 
 ### CompanionRecovery
 
@@ -653,7 +667,7 @@ Use o [contrato de paridade](PARIDADE.md). Preserve os identificadores mesmo ao 
 - [ ] W448 · `memoryRefusesAFolderOthersCanWrite`
 - [ ] W449 · `statedPreferences`
 
-## G — Distribuição e recuperação
+## G — Distribution and recovery / Distribuição e recuperação
 
 ### UpdateSettings
 

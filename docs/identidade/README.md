@@ -1,21 +1,23 @@
-# Identidade visual do Personal Assist Win
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-[Voltar à apresentação](../../README.md)
+# Personal Assist Win visual identity
 
-![Personal Assist Win. Sua voz, sua tela, no seu ritmo.](capa.svg)
+[Back to the project](../../README.md)
 
-| Símbolo | Uso | Desenho |
+![Personal Assist Win. Your voice, your screen, your pace.](cover.svg)
+
+| Symbol | Use | Design |
 | --- | --- | --- |
-| <img src="personal-assist-win.svg" width="80" alt="P em forma de balão com onda sonora"> | [Assistente](personal-assist-win.svg) | O P forma um balão de conversa. As três barras representam a voz. |
-| <img src="leitor.svg" width="80" alt="Livro aberto com três ondas de fala"> | [Leitura Inteligente](leitor.svg) | O livro aberto e o contraste em âmbar distinguem o leitor do assistente. |
+| <img src="personal-assist-win.svg" width="80" alt="Speech bubble shaped like a P with an audio waveform"> | [Assistant](personal-assist-win.svg) | The P forms a speech bubble. Three bars represent the voice. |
+| <img src="leitor.svg" width="80" alt="Open book with three speech marks"> | [Intelligent Reading](leitor.svg) | An open book and amber pages distinguish the reader from the assistant. |
 
-Os pictogramas de [leitura](leitura.svg), [voz](voz.svg), [tela](tela.svg) e [controle](controle.svg) acompanham rótulos escritos. Quando o texto já contém o significado, use `alt=""` no ícone. Quando a figura for o único conteúdo de um link, descreva o destino.
+Pair the [reading](leitura.svg), [voice](voz.svg), [screen](tela.svg) and [control](controle.svg) icons with written labels. Use `alt=""` for decorative icons next to equivalent text. When an image is the only content of a link, describe its destination.
 
-## Para quem for integrar ao Windows
+## Windows integration
 
-Os SVGs são as fontes editáveis. A capa é uma ilustração, não uma captura de tela. A integração na bandeja, no instalador e nos executáveis ainda está pendente.
+The SVG files are editable originals. The cover is an illustration. Integration into the tray, installer and executables is pending.
 
-- Preserve a proporção quadrada e os cantos transparentes dos dois símbolos. Use o símbolo completo, sem texto adicional.
-- Gere um ICO por aplicativo a partir do seu SVG. Inclua 16, 20, 24, 32, 40, 48, 64, 96, 128 e 256 px com canal alfa. Mantenha os arquivos gerados na saída do build.
-- Confira os tamanhos pequenos em fundos claros e escuros. Teste o Explorador, a barra de tarefas, a área de notificação do assistente e atalhos com escala de 100%, 125%, 150% e 200%.
-- Preserve o nome acessível de cada aplicativo. Não dependa apenas da cor para comunicar estado, permissão ou falha.
+- Keep both symbols square with transparent corners. Use each symbol without extra text.
+- Generate one ICO per application from its SVG. Include 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 px images with alpha transparency. Keep generated files in the build output.
+- Check small sizes against light and dark backgrounds. Test File Explorer, the taskbar, the notification area and shortcuts at 100%, 125%, 150% and 200% scaling.
+- Preserve each app's accessible name. Pair color cues with explicit descriptions of status, permissions and errors.

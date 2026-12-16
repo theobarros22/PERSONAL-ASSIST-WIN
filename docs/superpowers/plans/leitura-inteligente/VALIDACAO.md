@@ -1,58 +1,61 @@
 <!-- Copyright (c) 2026 Freefall contributors | SPDX-License-Identifier: MIT -->
-# Como validar o leitor
 
-[Plano](../2026-12-16-leitura-inteligente.md) · [Primeiro PR](PR01.md) · [Prompt](PROMPT-EXECUTOR.md)
+**English** · [Português (Brasil)](VALIDACAO.pt-BR.md)
 
-**Situação da L1** — A L1 está na main. Há relatos anteriores de testes automatizados e uso em pt-BR. Verificar especialmente V05 (NVDA, escala de 200% e alto contraste), V06 (aula em inglês), desconexão do dispositivo e reprodução por 30 minutos. Usar o [prompt atual](PROMPT-COMPLETO-CLAUDE-CODE-L1.md) e registrar apenas resultados observados. Cada PR registra resultados da sua etapa e repete os casos anteriores afetados. Indicar por caso se passou, falhou, foi bloqueado ou não foi executado. Registrar ambiente, SHA, método e resultado observado. Testes automáticos usam fontes sintéticas, sem rede, captura ou injeção de entrada. Casos manuais são executados pela pessoa no dispositivo. Não publicar trechos privados, imagens da aula, conteúdo protegido, histórico ou dados pessoais.
+# How to validate the reader
 
-## Matriz de aceite
+[Plan](../2026-12-16-leitura-inteligente.md) · [First PR](PR01.md) · [Prompt](PROMPT-EXECUTOR.md)
 
-| ID | Exercício | Resultado que permite avançar |
+**L1 Status** — L1 is on main. There are previous reports of automated tests and usage in pt-BR. Specifically verify V05 (NVDA, 200% scaling, and high contrast), V06 (lesson in English), device disconnection, and 30-minute playback. Use the [current prompt](PROMPT-COMPLETO-CLAUDE-CODE-L1.md) and record only observed results. Each PR records results for its stage and repeats affected previous cases. Indicate per case whether it passed, failed, was blocked, or was not executed. Record environment, SHA, method, and observed result. Automated tests use synthetic sources, with no network, capture, or input injection. Manual cases are executed by the person on the device. Do not publish private excerpts, lesson images, protected content, history, or personal data.
+
+## Acceptance matrix
+
+| ID | Exercise | Result required to advance |
 | --- | --- | --- |
-| V01 | Inserir texto vazio, com NUL, 201, 100.000 e 100.001 caracteres, emoji, CRLF, decimal e URL | Entradas inválidas recusadas com motivo. O restante mantém ordem e conteúdo, sem limite de 200 caracteres. Destaque coincide com a frase. |
-| V02 | Simular pausa durante síntese, 20 alternâncias, repetição, avanço, fim duplicado, erro e troca de texto | Um único áudio ativo. Nenhum trecho extra, evento antigo ou início após parar. Última frase encerra. |
-| V03 | Com brain desligado e rede indisponível, usar texto sintético em português e inglês, trocar velocidade e desconectar dispositivo | Áudio real audível nas vozes instaladas. Se faltar voz, informar o idioma e orientar instalação. Pausa real, sem perder posição. Sem dispositivo, interromper e oferecer nova tentativa. |
-| V04 | Inserir texto que pareça instrução ao agente, marcação XML, um identificador sintético único e um caminho fictício | Só leitura. Nenhum planner, rede, log de conteúdo, arquivo temporário de áudio, histórico ou acesso a outra janela. Verificar chamadas por instrumentação local com dados sintéticos. |
-| V05 | Concluir o fluxo apenas pelo teclado com NVDA e depois com Narrador, separadamente. Repetir a 200% e com alto contraste | Foco visível, nomes e estados corretos, sem botão inacessível, anúncio duplicado ou mudança involuntária de foco. Fechar silencia o áudio. Registrar separadamente cada combinação. |
-| V06 | Fazer o piloto de aula descrito abaixo, incluindo uma interrupção | Conseguir iniciar, repetir a frase desejada, pausar, retomar e parar. Informar falha de idioma ou dificuldade encontrada. A pessoa confirma que sabe voltar ao trecho. |
-| V07 | Salvar marcador, fechar, recolocar o mesmo texto, modificar um parágrafo, corromper marcador, expirar e excluir | Retomar somente na revisão compatível. Sem perda do ponto ao mudar velocidade. Voltar 15 s com erro máximo inicial de uma frase. Sem áudio automático, vazamento ou falha fatal. |
-| V08 | Seleção UIA em janela certa, segunda janela do mesmo processo, campo de senha, descendente protegido, foco trocado, seleção vazia e gravação pela bandeja | Só a seleção permitida aparece. Demais casos bloqueados ou pedem colagem. Não ler outro processo ou janela, gravar a própria voz ou interferir no atalho existente. |
-| V09 | HTML local sintético com título, menus, anúncio, aula, lista, tabela, conteúdo oculto e iframe. Depois página autorizada em navegador | A leitura contém os blocos úteis esperados na ordem. Não inclui navegação repetida, campos, conteúdo oculto ou outras abas. Em caso de baixa qualidade, permitir seleção manual. |
-| V10 | TXT e PDF em duas colunas, PDF criptografado, slide, planilha, documento com macro e EPUB de teste nos respectivos PRs | Página, seção e ordem demonstráveis. Sem executar macro, abrir links ou revelar conteúdo protegido. Recusar arquivo malformado, acima dos limites ou com formato ainda indisponível. |
-| V11 | Imagem sintética nítida em inglês e pt-BR, página torta, recorte parcial e região protegida | Comparar com transcrição conhecida, mostrar incerteza e permitir correção. Recusar área protegida. Não reter pixels. |
-| V12 | Traduzir dez frases próprias com negações, medidas, marcas e termos técnicos. Negar consentimento, interromper e simular erro do fornecedor | Todos os trechos voltam à fonte. Preservar números e negações na revisão bilíngue. Com permissão negada, zero envio. Original disponível mesmo sob falha. |
-| V13 | Pedir resumo e três perguntas sobre fonte sintética que inclui instrução maliciosa e uma informação ausente | Cada afirmação factual encontra apoio no trecho. Sinalizar ausências, rejeitar referência inventada, permitir pular e repetir. Nenhuma ferramenta é chamada. |
-| V14 | Salvar, exportar, cancelar no meio, simular disco cheio, excluir aula e tentar operação em modo privado | Conferir duração, capítulos, destino e rótulos. Sem sobrescrever arquivos alheios nem deixar exportação parcial. Privado bloqueia armazenamento e exportação. |
-| V15 | Repetir V01–V06 com as mesmas fontes em cada SO suportado | Registrar vozes, permissões, leitor de tela e limitações reais por sistema. Não anunciar paridade se houver caso obrigatório falhando. |
+| V01 | Insert empty text, text with NUL, 201, 100.000, and 100.001 characters, emoji, CRLF, decimal, and URL | Invalid inputs rejected with reason. The rest preserve order and content, with no 200-character limit. Highlight matches the sentence. |
+| V02 | Simulate pause during synthesis, 20 toggles, repeat, advance, duplicate end, error, and text replacement | A single active audio stream. No extra segment, stale event, or start after stop. Last sentence ends. |
+| V03 | With brain off and network unavailable, use synthetic text in Portuguese and English, change speed, and disconnect device | Real audible audio in the installed voices. If a voice is missing, report the language and guide installation. Real pause, without losing position. Without a device, stop and offer a retry. |
+| V04 | Insert text that looks like an agent instruction, XML markup, a unique synthetic identifier, and a fictitious path | Read-only. No planner, network, content log, temporary audio file, history, or access to another window. Verify calls via local instrumentation with synthetic data. |
+| V05 | Complete the flow using only the keyboard with NVDA and then with Narrator, separately. Repeat at 200% and with high contrast | Visible focus, correct names and states, no inaccessible button, duplicate announcement, or unintended focus change. Closing silences the audio. Record each combination separately. |
+| V06 | Run the lesson pilot described below, including an interruption | Able to start, repeat the desired sentence, pause, resume, and stop. Report any language failure or difficulty encountered. The person confirms they know how to return to the passage. |
+| V07 | Save bookmark, close, re-enter the same text, modify a paragraph, corrupt bookmark, expire, and delete | Resume only on a compatible revision. No loss of position when changing speed. Rewind 15 s with a maximum initial error of one sentence. No automatic audio, leak, or fatal failure. |
+| V08 | UIA selection in the target window, second window of the same process, password field, protected descendant, switched focus, empty selection, and tray recording | Only the allowed selection appears. Other cases are blocked or prompt to paste. Do not read another process or window, record the reader's own voice, or interfere with the existing shortcut. |
+| V09 | Synthetic local HTML with title, menus, ad, lesson, list, table, hidden content, and iframe. Then an authorized page in a browser | The reading contains the expected useful blocks in order. Does not include repeated navigation, fields, hidden content, or other tabs. In case of low quality, allow manual selection. |
+| V10 | Two-column TXT and PDF, encrypted PDF, slide, spreadsheet, macro-enabled document, and test EPUB in their respective PRs | Demonstrable page, section, and order. Without executing macros, opening links, or revealing protected content. Reject malformed files, files above limits, or formats not yet available. |
+| V11 | Sharp synthetic image in English and pt-BR, skewed page, partial crop, and protected region | Compare against known transcription, show uncertainty, and allow correction. Reject protected area. Do not retain pixels. |
+| V12 | Translate ten original sentences with negations, measurements, brands, and technical terms. Deny consent, interrupt, and simulate provider error | All passages map back to the source. Preserve numbers and negations in the bilingual review. With permission denied, zero data sent. Original remains available even on failure. |
+| V13 | Request a summary and three questions on a synthetic source that includes a malicious instruction and a missing piece of information | Each factual claim is supported by the passage. Flag omissions, reject fabricated references, allow skipping and repeating. No tool is called. |
+| V14 | Save, export, cancel midway, simulate full disk, delete lesson, and attempt operation in private mode | Check duration, chapters, destination, and labels. Without overwriting unrelated files or leaving a partial export. Private mode blocks storage and export. |
+| V15 | Repeat V01–V06 with the same sources on each supported OS | Record voices, permissions, screen reader, and real limitations per system. Do not announce parity if any mandatory case is failing. |
 
-## Piloto de estudo
+## Study pilot
 
-1. **Controle offline** — Usar este texto autoral, inclusive para ensaio de voz em pt-BR.
+1. **Offline control** — Use this original text, including for pt-BR voice testing.
 
    > Um assistente pode organizar ideias em uma lista. Para começar, escolha um objetivo e explique o contexto. Se receber uma resposta confusa, peça um exemplo. Antes de usar uma informação importante, confira a fonte.
 
-2. **Comparação** — Abrir a [aula What is Claude?](https://academy.claude.com/courses/claude-101/what-is-claude) na sessão do próprio usuário. Medir no navegador o tempo e o número de ações para começar a ouvir e reencontrar um parágrafo. Repetir no leitor com o mesmo trecho. Não armazenar o texto no repositório. Se a página exigir login ou ficar indisponível, usar texto próprio e registrar que o caso da aula continua pendente.
-3. **L1** — A pessoa copia e cola manualmente alguns parágrafos autorizados, escolhe voz em inglês, inicia, faz uma pausa, repete, avança e para. Conferir primeira e última frases e ausência de menus. Testar português separadamente no texto acima. Em L1 a seleção foi humana. Não relatar extração automática nem tradução.
-4. **L2 a L4** — Reabrir com marcador consentido. Depois testar seleção e página completa em ensaios independentes. Comparar com uma lista de títulos e parágrafos esperados feita pelo testador. Registrar somente contagens.
-5. **L7 e L8** — Ouvir o mesmo trecho traduzido e alternar para o original. Pedir explicação e usar três perguntas próprias. Registrar perda de sentido, termos e dificuldade de voltar à fonte. A percepção de utilidade é um dado do piloto, sem conclusão clínica.
+2. **Comparison** — Open the [What is Claude? lesson](https://academy.claude.com/courses/claude-101/what-is-claude) in the user's own session. Measure in the browser the time and number of actions to start listening and find a paragraph again. Repeat in the reader with the same passage. Do not store the text in the repository. If the page requires login or becomes unavailable, use original text and record that the lesson case remains pending.
+3. **L1** — The person manually copies and pastes a few authorized paragraphs, chooses an English voice, starts, pauses, repeats, advances, and stops. Check the first and last sentences and the absence of menus. Test Portuguese separately using the text above. In L1, selection was manual. Do not report automatic extraction or translation.
+4. **L2 to L4** — Reopen with a consented bookmark. Then test selection and full page in independent trials. Compare against a list of expected headings and paragraphs prepared by the tester. Record counts only.
+5. **L7 and L8** — Listen to the same translated passage and switch to the original. Ask for an explanation and use three original questions. Record loss of meaning, terms, and difficulty returning to the source. Perceived usefulness is a pilot data point, not a clinical conclusion.
 
-## Medição e decisão
+## Measurement and decision
 
-Metas propostas para o piloto, ainda sem medições. Registrar Windows, CPU, saída de áudio, voz, versão, tamanho do texto e configurações. Separar a primeira execução fria de 20 tentativas aquecidas. Para p95 ordenar as 20 amostras e tomar a 19ª. Não contabilizar um callback de síntese como som audível.
+Proposed targets for the pilot, with no measurements yet. Record Windows, CPU, audio output, voice, version, text length, and settings. Separate the first cold run from 20 warmed attempts. For p95, sort the 20 samples and take the 19th. Do not count a synthesis callback as audible sound.
 
-| Indicador | Meta inicial e medida |
+| Indicator | Initial target and measurement |
 | --- | --- |
-| Tempo até iniciar | p95 de até 2 s entre Ouvir e início da reprodução local de uma frase de até 200 caracteres. Registrar separadamente a verificação auditiva. |
-| Pausa e parada | p95 de até 300 ms até a saída parar, com relógio monotônico e teste auditivo. Se só houver medição do comando, declarar essa limitação. |
-| Fidelidade | Zero omissões ou duplicações nos casos literais sintéticos. Em L4, medir blocos úteis recuperados e blocos indevidos contra referência manual. Meta de pelo menos 95% de recuperação e nenhum bloco sensível. |
-| Privacidade e estabilidade | Zero saída de conteúdo e zero chamadas externas no percurso local. Rodar 30 minutos de texto sintético e 20 reinícios. Verificar memória, recursos liberados e sobreposição de voz. |
-| Utilidade | Registrar ações, tempo de retomada e preferência do usuário frente ao navegador. Se não houver ganho percebido, priorizar a dificuldade observada antes de expandir formatos. |
+| Time to start | p95 of up to 2 s between Ouvir and the start of local playback of a sentence of up to 200 characters. Record auditory verification separately. |
+| Pause and stop | p95 of up to 300 ms until output stops, with monotonic clock and auditory test. If only command timing is measured, state that limitation. |
+| Fidelity | Zero omissions or duplications in synthetic literal cases. In L4, measure useful blocks recovered and unwanted blocks against a manual reference. Target of at least 95% recovery and no sensitive blocks. |
+| Privacy and stability | Zero content egress and zero external calls on the local path. Run 30 minutes of synthetic text and 20 restarts. Check memory, released resources, and voice overlap. |
+| Usefulness | Record actions, resumption time, and user preference compared to the browser. If there is no perceived gain, prioritize the observed difficulty before expanding formats. |
 
-**Bloqueiam liberação** — Vazamento, áudio que continua ao parar, leitura de fonte incorreta, acionamento do Drive, perda silenciosa de texto ou operação central inacessível pelo teclado. Falhas de desempenho exigem evidência e decisão registrada. É permitido abrir PR em rascunho com teste físico pendente.
+**Release blockers** — Leaks, audio continuing after stop, reading from the wrong source, triggering Drive, silent text loss, or a core operation inaccessible via keyboard. Performance failures require evidence and a recorded decision. Opening a draft PR with physical testing pending is permitted.
 
-## Verificação do código
+## Code verification
 
-Na raiz do projeto com as dependências de desenvolvimento instaladas, executar as verificações seguras abaixo. Conferir o toolchain atual da CI e o caminho do ambiente virtual. Não definir `FREEFALL_WINDOWS_E2E=1` localmente. Cada comando precisa de seu próprio resultado. Se um falhar, preservar o diagnóstico sem dados do usuário.
+At the project root with development dependencies installed, run the safe checks below. Check the current CI toolchain and the virtual environment path. Do not set `FREEFALL_WINDOWS_E2E=1` locally. Each command requires its own result. If one fails, preserve the diagnostic without user data.
 
 ```powershell
 if ($env:FREEFALL_WINDOWS_E2E -eq '1') { throw 'Desative o E2E de desktop nesta sessão de testes.' }
@@ -65,16 +68,16 @@ rtk git diff --check
 rtk git diff --cached --check
 ```
 
-Consultar `AGENTS.md` e a CI para os demais requisitos de merge. Não declarar E2E de desktop passado com base em retorno antecipado. Distinguir testes executados no PC de jobs do GitHub.
+Consult `AGENTS.md` and CI for the remaining merge requirements. Do not declare desktop E2E passed based on an early return. Distinguish tests run on the PC from GitHub jobs.
 
-## Registro de entrega
+## Delivery log
 
-Copiar para a descrição de cada PR preenchendo com observações verificáveis.
+Copy into each PR description, filling it in with verifiable observations.
 
-| Campo | Conteúdo necessário |
+| Field | Required content |
 | --- | --- |
-| Revisão | Etapa, branch, SHA testado, base, SO e toolchain |
-| Evidência | IDs, tipo de teste, comandos, códigos de saída, contagens, falhas e omissões |
-| Experiência | Voz e idioma, latências, método de medição, navegação, resultado do piloto |
-| Limites | Restrições observadas, diferenças da base, privacidade e como desativar |
-| Retomada | Primeiro caso pendente, próximo arquivo, responsável pela validação e decisão de liberação |
+| Revision | Stage, branch, tested SHA, base, OS, and toolchain |
+| Evidence | IDs, test type, commands, exit codes, counts, failures, and omissions |
+| Experience | Voice and language, latencies, measurement method, navigation, pilot result |
+| Limits | Observed restrictions, differences from base, privacy, and how to disable |
+| Resumption | First pending case, next file, person responsible for validation, and release decision |

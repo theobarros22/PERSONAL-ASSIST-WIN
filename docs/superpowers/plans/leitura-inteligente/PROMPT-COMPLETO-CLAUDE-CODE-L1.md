@@ -1,96 +1,98 @@
 <!-- Copyright (c) 2026 Freefall contributors | SPDX-License-Identifier: MIT -->
 
-# Leitura Inteligente • Claude Code • Windows L1
+**English** · [Português (Brasil)](PROMPT-COMPLETO-CLAUDE-CODE-L1.pt-BR.md)
 
-A L1 já existe no cliente Windows. Use o bloco abaixo para concluir a validação.
+# Intelligent Reading • Claude Code • Windows L1
+
+L1 already exists in the Windows client. Use the block below to complete validation.
 
 ```text
-# MISSÃO — VALIDAR A LEITURA INTELIGENTE L1 DO PERSONAL-ASSIST-WIN
+# MISSION — VALIDATE PERSONAL-ASSIST-WIN L1 INTELLIGENT READING
 
-Trabalhe em português do Brasil. O leitor já está na main.
-Leia docs/WINDOWS.md e confira o código existente.
+Work in Brazilian Portuguese. The reader is already on main.
+Read docs/WINDOWS.md and check the existing code.
 
-Confirme a revisão atual e execute os testes da L1. Comece pelas
-pendências de V05 (NVDA, escala de 200% e alto contraste) e V06
-(aula em inglês com voz compatível). Verifique também perda do
-dispositivo e reprodução contínua por 30 minutos. Só corrija
-falhas reproduzidas. Não recrie o leitor nem inicie a L2.
+Confirm the current revision and run the L1 tests. Start with the
+pending items from V05 (NVDA, 200% scaling, and high contrast) and V06
+(English lesson with a compatible voice). Also verify device loss
+and continuous playback for 30 minutes. Only fix reproduced
+failures. Do not recreate the reader or start L2.
 
-Há um relato anterior de 36 testes do leitor e um ensaio auditivo em
-pt-BR. Confirme o leitor de tela usado. Separe o que já foi
-relatado das novas medições. Sem testador ou voz adequada,
-documente o impedimento e prossiga com os demais casos.
+There is a previous report of 36 reader tests and an auditory trial in
+pt-BR. Confirm the screen reader used. Separate what has already been
+reported from the new measurements. Without a tester or suitable voice,
+document the blocker and proceed with the remaining cases.
 
 --------------------------------------------------
-1. REPOSITÓRIO E DOCUMENTAÇÃO OBRIGATÓRIA
+1. REPOSITORY AND MANDATORY DOCUMENTATION
 --------------------------------------------------
 
-REPOSITÓRIO PRINCIPAL
+MAIN REPOSITORY
 https://github.com/theobarros22/PERSONAL-ASSIST-WIN
 
-BASE DE TRABALHO
-origin/main deste repositório. Registre o SHA efetivamente testado.
+WORKING BASE
+origin/main of this repository. Record the SHA actually tested.
 
-Leia integralmente os documentos abaixo antes de começar.
+Read the documents below in full before starting.
 
-01. PLANO COMPLETO DE IMPLEMENTAÇÃO
+01. COMPLETE IMPLEMENTATION PLAN
 https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/2026-12-16-leitura-inteligente.md
 
-02. ROTEIRO TÉCNICO DA PRIMEIRA IMPLEMENTAÇÃO
+02. TECHNICAL GUIDE FOR THE FIRST IMPLEMENTATION
 https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/PR01.md
 
-03. MATRIZ DE TESTES E VALIDAÇÃO
+03. TESTING AND VALIDATION MATRIX
 https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/VALIDACAO.md
 
-04. RESUMO DA MISSÃO
+04. MISSION SUMMARY
 https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/PROMPT-EXECUTOR.md
 
-05. CONTEXTO E COORDENAÇÃO ENTRE AGENTES
+05. CONTEXT AND COORDINATION BETWEEN AGENTS
 https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/AVISO-CLAUDE-CODE.md
 
-Use as versões da main em docs/superpowers/plans/ para o trabalho
-atual. PR01 é a especificação do recurso já existente.
-Siga as instruções atuais de validação e registre as evidências.
+Use the versions from main under docs/superpowers/plans/ for the
+current work. PR01 is the specification of the already existing feature.
+Follow the current validation instructions and record the evidence.
 
 --------------------------------------------------
-2. VISÃO DO PRODUTO
+2. PRODUCT VISION
 --------------------------------------------------
 
-O PERSONAL-ASSIST-WIN é um assistente pessoal de inteligência artificial
-que opera diretamente no computador do usuário.
+PERSONAL-ASSIST-WIN is a personal artificial intelligence assistant
+that operates directly on the user's computer.
 
-Estamos ampliando suas capacidades para transformar o aplicativo
-em uma ferramenta de acessibilidade, aprendizagem, produtividade
-e autonomia.
+We are expanding its capabilities to turn the application
+into a tool for accessibility, learning, productivity,
+and autonomy.
 
-O módulo de Leitura Inteligente permitirá que as pessoas escutem
-conteúdos que normalmente precisariam ler.
+The Intelligent Reading module will allow people to listen to
+content they would normally have to read.
 
-Público prioritário:
+Priority audience:
 
-- Pessoas com TDAH.
-- Pessoas com dificuldades de concentração.
-- Pessoas com deficiência visual ou baixa visão.
-- Estudantes.
-- Profissionais que precisam consumir muitos documentos.
-- Pessoas que preferem aprender por áudio.
+- People with ADHD.
+- People with concentration difficulties.
+- People with visual impairments or low vision.
+- Students.
+- Professionals who need to consume many documents.
+- People who prefer learning through audio.
 
-Queremos proporcionar uma experiência simples, confortável,
-acessível e com o mínimo possível de distrações.
+We want to provide a simple, comfortable,
+accessible experience with as few distractions as possible.
 
 --------------------------------------------------
-3. CASO REAL QUE MOTIVOU O PROJETO
+3. REAL-WORLD CASE THAT MOTIVATED THE PROJECT
 --------------------------------------------------
 
-Utilize como referência esta aula:
+Use this lesson as a reference:
 
 https://academy.claude.com/courses/claude-101/what-is-claude
 
-O usuário precisa estudar para obter certificações, mas encontra
-dificuldade em permanecer concentrado durante a leitura de textos
-extensos.
+The user needs to study to earn certifications, but finds it
+difficult to stay focused while reading long
+texts.
 
-Queremos que futuramente ele possa solicitar:
+In the future, we want them to be able to ask:
 
 "Leia esta página para mim."
 
@@ -104,27 +106,27 @@ Queremos que futuramente ele possa solicitar:
 
 "Faça perguntas para verificar se eu entendi."
 
-Essa é a visão completa do produto.
+That is the complete product vision.
 
-Nesta revisão, valide exclusivamente a base local
-de leitura e reprodução de textos.
+In this review, validate exclusively the local foundation
+for text reading and playback.
 
 --------------------------------------------------
-4. ARQUITETURA ATUAL
+4. CURRENT ARCHITECTURE
 --------------------------------------------------
 
-O projeto é baseado no Freefall e utiliza:
+The project is based on Freefall and uses:
 
-- Python para o brain.
-- Rust para o cliente nativo Windows.
-- WebSocket autenticado para comunicação de sessão.
+- Python for the brain.
+- Rust for the native Windows client.
+- Authenticated WebSocket for session communication.
 - Windows UI Automation.
-- Integrações nativas com o Windows.
-- GitHub Actions para verificações automáticas.
+- Native Windows integrations.
+- GitHub Actions for automated checks.
 
-Preserve a arquitetura existente e a licença MIT.
+Preserve the existing architecture and the MIT license.
 
-Antes de desenvolver, estude principalmente:
+Before developing, study primarily:
 
 - clients/windows/README.md
 - clients/windows/src/bin/reader.rs
@@ -146,84 +148,84 @@ Antes de desenvolver, estude principalmente:
 - LICENSE
 - .github/workflows/ci.yml
 
-Identifique o que pode ser reaproveitado.
+Identify what can be reused.
 
-Não confunda o mecanismo existente de reconhecimento de voz
-com o mecanismo de síntese de voz necessário para a leitura.
+Do not confuse the existing speech recognition mechanism
+with the speech synthesis mechanism required for reading.
 
 --------------------------------------------------
-5. PREPARAÇÃO DO AMBIENTE
+5. ENVIRONMENT PREPARATION
 --------------------------------------------------
 
-Antes de editar qualquer arquivo:
+Before editing any file:
 
-1. Verifique o estado atual do repositório.
-2. Consulte os PRs abertos.
-3. Atualize as referências remotas.
-4. Identifique a versão atual da main.
-5. Verifique se outro agente iniciou trabalho equivalente.
-6. Preserve todas as alterações existentes de terceiros.
-7. Utilize um checkout limpo e isolado.
-8. Crie uma branch exclusiva a partir de origin/main.
+1. Check the current state of the repository.
+2. Check the open PRs.
+3. Update remote references.
+4. Identify the current version of main.
+5. Check whether another agent has started equivalent work.
+6. Preserve all existing third-party changes.
+7. Use a clean, isolated checkout.
+8. Create a dedicated branch from origin/main.
 
-BRANCH SUGERIDA
+SUGGESTED BRANCH
 
 test/reader-l1-windows
 
-Trabalhe apenas neste repositório. Não mescle PRs sem autorização.
+Work only in this repository. Do not merge PRs without authorization.
 
-Utilize preferencialmente o disco de projetos H: ou outro
-disco de dados disponível.
+Prefer using the project drive H: or another
+available data drive.
 
-Não crie projetos, builds ou dependências no disco C:.
+Do not create projects, builds, or dependencies on drive C:.
 
-Siga as instruções locais de AGENTS.md, Graphify, RTK e
-Ponytail quando estiverem disponíveis.
+Follow the local instructions for AGENTS.md, Graphify, RTK, and
+Ponytail when available.
 
 --------------------------------------------------
-6. PRIMEIRA ETAPA — L1
+6. FIRST STAGE — L1
 --------------------------------------------------
 
-Valide o leitor Windows existente nos cenários abaixo.
+Validate the existing Windows reader in the scenarios below.
 
-Nome técnico do executável:
+Technical name of the executable:
 
 freefall-reader.exe
 
-O aplicativo deverá permitir que o usuário:
+The application must allow the user to:
 
-- Abra uma janela de leitura.
-- Cole um texto.
-- Escolha uma voz instalada.
-- Escolha o idioma disponível.
-- Inicie a leitura.
-- Pause e continue.
-- Repita a frase atual.
-- Avance para a próxima frase.
-- Ajuste a velocidade.
-- Interrompa completamente a reprodução.
-- Acompanhe visualmente o trecho que está sendo lido.
+- Open a reading window.
+- Paste text.
+- Choose an installed voice.
+- Choose an available language.
+- Start reading.
+- Pause and resume.
+- Repeat the current sentence.
+- Advance to the next sentence.
+- Adjust the speed.
+- Completely stop playback.
+- Visually follow the passage currently being read.
 
-O leitor deverá funcionar:
+The reader must work:
 
-- Sem internet.
-- Sem chave de API.
-- Sem necessidade do brain estar iniciado.
-- Sem assinatura.
-- Sem consumo de tokens.
-- Sem envio de documentos para terceiros.
-- Sem armazenamento permanente nesta etapa.
+- Without internet.
+- Without an API key.
+- Without needing the brain to be running.
+- Without a subscription.
+- Without token consumption.
+- Without sending documents to third parties.
+- Without permanent storage at this stage.
 
-O primeiro resultado deve ser um aplicativo Windows funcional,
-com interface gráfica, utilizável por uma pessoa comum.
+The first deliverable must be a functional Windows application,
+with a graphical interface, usable by an everyday person.
 
 --------------------------------------------------
-7. MOTOR DE SÍNTESE DE VOZ
+7. SPEECH SYNTHESIS ENGINE
 --------------------------------------------------
 
-Priorize tecnologias nativas do Windows.
+Prioritize native Windows technologies.
 
-Confira as APIs já usadas pelo leitor:
+Check the APIs already used by the reader:
 
 Windows.Media.SpeechSynthesis.SpeechSynthesizer
 
@@ -233,77 +235,77 @@ Windows.Media.Playback.MediaPlayer
 
 https://learn.microsoft.com/en-us/uwp/api/windows.media.playback.mediaplayer
 
-Utilize a dependência windows-rs já existente no projeto
-quando tecnicamente possível.
+Use the windows-rs dependency already present in the project
+when technically possible.
 
-Avalie a necessidade das funcionalidades:
+Evaluate the need for the features:
 
 - Media_SpeechSynthesis
 - Media_Playback
 - Media_Core
 - Storage_Streams
 
-Confirme a disponibilidade real das APIs em um executável
-Windows desktop.
+Confirm the actual availability of the APIs in a Windows
+desktop executable.
 
-Caso o mecanismo WinRT apresente incompatibilidade comprovada,
-avalie Microsoft SAPI como alternativa local.
+If the WinRT mechanism presents proven incompatibility,
+evaluate Microsoft SAPI as a local alternative.
 
-Evite manter dois motores de síntese na primeira versão.
+Avoid maintaining two synthesis engines in the first version.
 
-REQUISITOS
+REQUIREMENTS
 
-- Enumerar as vozes realmente disponíveis.
-- Exibir nome e idioma de cada voz.
-- Priorizar português brasileiro quando compatível.
-- Suportar inglês quando houver uma voz instalada.
-- Permitir seleção manual.
-- Permitir alteração de velocidade.
-- Interromper corretamente a reprodução.
-- Evitar sobreposição de áudio.
-- Liberar os recursos ao fechar.
-- Informar quando uma voz necessária estiver ausente.
+- Enumerate the voices actually available.
+- Display the name and language of each voice.
+- Prioritize Brazilian Portuguese when compatible.
+- Support English when an installed voice is available.
+- Allow manual selection.
+- Allow speed changes.
+- Properly stop playback.
+- Avoid audio overlap.
+- Release resources on close.
+- Inform when a required voice is missing.
 
-Não substituir tradução por mudança de pronúncia.
-Uma voz brasileira lendo inglês não constitui tradução.
+Do not replace translation with a change in pronunciation.
+A Brazilian voice reading English does not constitute translation.
 
-Não instalar vozes ou ativar serviços externos sem autorização.
-
---------------------------------------------------
-8. MOTOR DE PROCESSAMENTO DE TEXTO
---------------------------------------------------
-
-Valide o componente existente quanto a:
-
-- Normalização segura do texto.
-- Segmentação em parágrafos.
-- Segmentação em frases.
-- Preservação de pontuação.
-- Preservação de números e casas decimais.
-- Tratamento de abreviações.
-- Tratamento de caracteres Unicode.
-- Tratamento de acentuação brasileira.
-- Preservação de URLs.
-- Mapeamento entre texto original e frase reproduzida.
-
-O motor deverá aceitar até 100 mil caracteres nesta versão.
-
-Textos acima do limite devem apresentar mensagem clara,
-sem truncamento silencioso.
-
-Não utilize o limite existente de 200 caracteres da árvore
-de acessibilidade como limite do leitor.
-
-Não altere essa proteção existente.
-
-Verifique a segmentação de trechos longos com limites seguros
-e mantenha a correspondência necessária para o destaque visual.
+Do not install voices or enable external services without authorization.
 
 --------------------------------------------------
-9. MOTOR DE REPRODUÇÃO
+8. TEXT PROCESSING ENGINE
 --------------------------------------------------
 
-Confira as transições da máquina de estados existente:
+Validate the existing component regarding:
+
+- Safe text normalization.
+- Paragraph segmentation.
+- Sentence segmentation.
+- Preservation of punctuation.
+- Preservation of numbers and decimal places.
+- Handling of abbreviations.
+- Handling of Unicode characters.
+- Handling of Brazilian diacritics.
+- Preservation of URLs.
+- Mapping between original text and spoken sentence.
+
+The engine must accept up to 100 thousand characters in this version.
+
+Texts above the limit must show a clear message,
+without silent truncation.
+
+Do not use the existing 200-character limit from the accessibility
+tree as the reader's limit.
+
+Do not change that existing protection.
+
+Verify the segmentation of long passages with safe limits
+and maintain the correspondence needed for visual highlighting.
+
+--------------------------------------------------
+9. PLAYBACK ENGINE
+--------------------------------------------------
+
+Check the transitions of the existing state machine:
 
 VAZIO
 PRONTO
@@ -313,39 +315,39 @@ PAUSADO
 CONCLUÍDO
 ERRO
 
-A reprodução deverá ser controlada independentemente da
-interface gráfica.
+Playback must be controlled independently of the
+graphical interface.
 
-Requisitos fundamentais:
+Core requirements:
 
-- Apenas uma reprodução ativa por vez.
-- Pausa sem perda da posição.
-- Retomada sem duplicação.
-- Repetição correta da frase.
-- Avanço correto.
-- Cancelamento imediato.
-- Descarte de eventos atrasados.
-- Tratamento de perda do dispositivo de áudio.
-- Encerramento seguro da aplicação.
-- Nenhum travamento da interface durante a síntese.
+- Only one active playback at a time.
+- Pause without losing position.
+- Resume without duplication.
+- Accurate sentence repetition.
+- Accurate advancing.
+- Immediate cancellation.
+- Discarding delayed events.
+- Handling audio device loss.
+- Safe application shutdown.
+- No UI freezing during synthesis.
 
-Utilize identificadores de geração para impedir que eventos
-de reproduções canceladas afetem uma leitura nova.
+Use generation identifiers to prevent events from
+canceled playbacks from affecting a new reading.
 
-Não sintetize todo o documento de uma vez.
+Do not synthesize the entire document at once.
 
-Comece pela frase atual e só implemente pré-carregamento
-adicional se as medições demonstrarem necessidade.
+Start with the current sentence and only implement additional
+preloading if measurements demonstrate a need.
 
 --------------------------------------------------
-10. INTERFACE GRÁFICA E EXPERIÊNCIA DO USUÁRIO
+10. GRAPHICAL INTERFACE AND USER EXPERIENCE
 --------------------------------------------------
 
-Avalie a acessibilidade e a clareza da janela nativa existente.
+Evaluate the accessibility and clarity of the existing native window.
 
-Priorize facilidade de utilização e baixa carga cognitiva.
+Prioritize ease of use and low cognitive load.
 
-Referência conceitual:
+Conceptual reference:
 
 ┌───────────────────────────────────────────────────┐
 │ PERSONAL-ASSIST-WIN                 Leitura Inteligente│
@@ -370,62 +372,62 @@ Referência conceitual:
 │ Processamento local                               │
 └───────────────────────────────────────────────────┘
 
-A interface deverá oferecer:
+The interface must offer:
 
-- Campo multilinha.
-- Seletor de voz.
-- Controle de velocidade.
-- Indicador de progresso.
-- Destaque sincronizado da frase.
-- Botões facilmente identificáveis.
-- Mensagens de erro compreensíveis.
-- Suporte a redimensionamento.
-- Navegação integral pelo teclado.
+- Multiline field.
+- Voice selector.
+- Speed control.
+- Progress indicator.
+- Synchronized sentence highlighting.
+- Easily identifiable buttons.
+- Understandable error messages.
+- Resizing support.
+- Full keyboard navigation.
 
-Velocidades iniciais desejadas:
+Desired initial speeds:
 
 0,75x
 1,0x
 1,25x
 1,5x
 
-Confirme os limites reais do motor escolhido.
+Confirm the actual limits of the chosen engine.
 
-Evite animações excessivas, efeitos desnecessários e elementos
-que desviem a atenção do conteúdo.
-
---------------------------------------------------
-11. ACESSIBILIDADE OBRIGATÓRIA
---------------------------------------------------
-
-Este módulo terá como público pessoas com diferentes
-necessidades de acessibilidade.
-
-Verifique cada item e registre os resultados:
-
-- Navegação pelo teclado.
-- Ordem lógica de Tab.
-- Foco visual evidente.
-- Compatibilidade com alto contraste.
-- Suporte a escala de 200%.
-- Nomes acessíveis nos controles.
-- Indicação textual de estado.
-- Compatibilidade com NVDA.
-- Compatibilidade com Narrador do Windows.
-
-Evite que o destaque de cada frase roube o foco do teclado.
-
-Evite anúncios duplicados pelo leitor de tela.
-
-Não dependa exclusivamente de cores para transmitir informação.
-
-Não registre atalhos globais nesta primeira versão.
+Avoid excessive animations, unnecessary effects, and elements
+that distract attention from the content.
 
 --------------------------------------------------
-12. ORGANIZAÇÃO SUGERIDA DO CÓDIGO
+11. MANDATORY ACCESSIBILITY
 --------------------------------------------------
 
-Localize a implementação existente nesta estrutura:
+This module will serve people with different
+accessibility needs.
+
+Verify each item and record the results:
+
+- Keyboard navigation.
+- Logical Tab order.
+- Clear visual focus.
+- High-contrast compatibility.
+- Support for 200% scaling.
+- Accessible names on controls.
+- Textual state indication.
+- Compatibility with NVDA.
+- Compatibility with Windows Narrator.
+
+Prevent highlighting each sentence from stealing keyboard focus.
+
+Avoid duplicate announcements by the screen reader.
+
+Do not rely exclusively on color to convey information.
+
+Do not register global shortcuts in this first version.
+
+--------------------------------------------------
+12. SUGGESTED CODE ORGANIZATION
+--------------------------------------------------
+
+Locate the existing implementation in this structure:
 
 clients/windows/
 ├── Cargo.toml
@@ -438,361 +440,361 @@ clients/windows/
         ├── voice.rs
         └── window.rs
 
-Responsabilidades:
+Responsibilities:
 
 reader.rs
-Entrada do executável.
+Executable entry point.
 
 mod.rs
-Processamento de texto, estados, controle lógico e testes.
+Text processing, states, logical control, and tests.
 
 voice.rs
-Síntese, reprodução, cancelamento e recursos de áudio.
+Synthesis, playback, cancellation, and audio resources.
 
 window.rs
-Interface gráfica, comandos e destaque visual.
+Graphical interface, commands, and visual highlighting.
 
-Mantenha os componentes específicos do Windows protegidos
-por cfg(windows).
+Keep Windows-specific components guarded
+by cfg(windows).
 
-Mantenha a lógica pura testável em outros sistemas.
+Keep pure logic testable on other systems.
 
-Evite criar estruturas adicionais sem necessidade comprovada.
-
---------------------------------------------------
-13. PRIVACIDADE E SEGURANÇA
---------------------------------------------------
-
-O conteúdo carregado pelo usuário deve ser tratado como
-informação privada e exclusivamente como material de leitura.
-
-É proibido nesta primeira etapa:
-
-- Monitorar automaticamente a área de transferência.
-- Capturar a tela.
-- Simular teclado ou mouse.
-- Acionar o modo Drive.
-- Executar instruções encontradas no texto.
-- Enviar documentos ao modelo de IA.
-- Enviar informações para APIs externas.
-- Registrar o conteúdo lido em logs.
-- Salvar automaticamente textos ou áudios.
-- Criar serviços HTTP ou WebSocket adicionais.
-- Alterar o mecanismo de autenticação existente.
-
-O usuário deverá colar o texto manualmente.
-
-Utilize síntese de texto literal.
-
-Não interprete o conteúdo como comandos, código ou marcação
-executável.
+Avoid creating additional structures without a proven need.
 
 --------------------------------------------------
-14. NÃO INTERFERIR EM OUTRAS FRENTES
+13. PRIVACY AND SECURITY
 --------------------------------------------------
 
-Preserve integralmente nesta primeira implementação:
+Content loaded by the user must be treated as
+private information and exclusively as reading material.
 
-- Aplicativo de bandeja.
-- Atalhos globais.
-- Microfone.
-- Reconhecimento de voz.
-- Autenticação de sessão.
+The following are prohibited in this first stage:
+
+- Automatically monitoring the clipboard.
+- Capturing the screen.
+- Simulating keyboard or mouse.
+- Triggering Drive mode.
+- Executing instructions found in the text.
+- Sending documents to the AI model.
+- Sending information to external APIs.
+- Recording read content in logs.
+- Automatically saving texts or audio.
+- Creating additional HTTP or WebSocket services.
+- Changing the existing authentication mechanism.
+
+The user must paste the text manually.
+
+Use literal text synthesis.
+
+Do not interpret the content as commands, code, or executable
+markup.
+
+--------------------------------------------------
+14. DO NOT INTERFERE WITH OTHER FRONTS
+--------------------------------------------------
+
+Fully preserve in this first implementation:
+
+- Tray application.
+- Global shortcuts.
+- Microphone.
+- Speech recognition.
+- Session authentication.
 - Credential Manager.
-- Modo Drive.
-- Sistema de consentimento.
-- Captura de tela.
-- Protocolo WebSocket.
-- Instalador existente.
+- Drive mode.
+- Consent system.
+- Screen capture.
+- WebSocket protocol.
+- Existing installer.
 
-A integração com esses componentes será tratada em etapas
-posteriores, após validação do leitor isolado.
-
---------------------------------------------------
-15. METODOLOGIA DE IMPLEMENTAÇÃO
---------------------------------------------------
-
-Execute o trabalho em pequenos incrementos verificáveis.
-
-ETAPA A
-Inspeção do código, dependências e testes de referência.
-
-ETAPA B
-Compilação do executável existente em Release.
-
-ETAPA C
-Execução dos testes automatizados já existentes.
-
-ETAPA D
-Verificação da segmentação e validação de conteúdo.
-
-ETAPA E
-Testes do controlador de reprodução.
-
-ETAPA F
-Validação das vozes nativas do Windows e produção de áudio.
-
-ETAPA G
-Validação da janela por teclado e com leitores de tela.
-
-ETAPA H
-Verificação da integração da interface com o motor de reprodução.
-
-ETAPA I
-Testes funcionais, acessibilidade, estabilidade e desempenho.
-
-ETAPA J
-Documentação, compilação final, revisão e publicação do PR.
-
-Faça commits pequenos e descritivos.
-
-Corrija os problemas encontrados antes de avançar quando
-eles comprometerem a etapa seguinte.
+Integration with these components will be addressed in later
+stages, after validation of the standalone reader.
 
 --------------------------------------------------
-16. TESTES OBRIGATÓRIOS
+15. IMPLEMENTATION METHODOLOGY
 --------------------------------------------------
 
-Execute os casos V01 até V06 do documento VALIDACAO.md.
+Carry out the work in small, verifiable increments.
 
-Inclua testes para:
+STAGE A
+Inspection of code, dependencies, and reference tests.
 
-- Texto vazio.
-- Texto com 201 caracteres.
-- Texto com 100 mil caracteres.
-- Texto acima do limite.
-- Acentuação.
+STAGE B
+Compilation of the existing executable in Release mode.
+
+STAGE C
+Execution of existing automated tests.
+
+STAGE D
+Verification of segmentation and content validation.
+
+STAGE E
+Playback controller tests.
+
+STAGE F
+Validation of native Windows voices and audio output.
+
+STAGE G
+Validation of the window via keyboard and with screen readers.
+
+STAGE H
+Verification of UI integration with the playback engine.
+
+STAGE I
+Functional, accessibility, stability, and performance testing.
+
+STAGE J
+Documentation, final build, review, and PR publication.
+
+Make small, descriptive commits.
+
+Fix issues found before moving forward when
+they compromise the next stage.
+
+--------------------------------------------------
+16. MANDATORY TESTS
+--------------------------------------------------
+
+Run cases V01 through V06 from the VALIDACAO.md document.
+
+Include tests for:
+
+- Empty text.
+- Text with 201 characters.
+- Text with 100 thousand characters.
+- Text above the limit.
+- Diacritics.
 - Emoji.
-- Siglas.
-- Abreviações.
-- Números decimais.
+- Acronyms.
+- Abbreviations.
+- Decimal numbers.
 - URLs.
-- Frases longas.
-- Quebras de linha.
-- Pausa e retomada.
-- Cancelamento.
-- Eventos atrasados.
-- Troca de voz.
-- Falta de dispositivo de áudio.
-- Ausência de voz compatível.
-- Encerramento durante a reprodução.
-- Texto contendo instruções potencialmente maliciosas.
-- Funcionamento sem internet.
-- Funcionamento com o brain desligado.
+- Long sentences.
+- Line breaks.
+- Pause and resume.
+- Cancellation.
+- Delayed events.
+- Voice switching.
+- Missing audio device.
+- Absence of a compatible voice.
+- Closing during playback.
+- Text containing potentially malicious instructions.
+- Operation without internet.
+- Operation with the brain turned off.
 
-Utilize os exemplos de testes presentes no PR01.md.
+Use the test examples provided in PR01.md.
 
-Os testes automatizados devem permanecer offline, usar dados
-sintéticos e evitar interação com teclado e mouse reais.
+Automated tests must remain offline, use synthetic
+data, and avoid interacting with real keyboard and mouse.
 
 --------------------------------------------------
-17. COMANDOS DE VERIFICAÇÃO
+17. VERIFICATION COMMANDS
 --------------------------------------------------
 
-Antes de rodar testes em PowerShell, pare se o E2E real estiver ativo.
+Before running tests in PowerShell, stop if real E2E is enabled.
 
 if ($env:FREEFALL_WINDOWS_E2E -eq '1') { throw 'E2E de desktop ativo' }
 
-Execute na raiz do repositório, adaptando o ambiente conforme
-as instruções atuais do projeto.
+Run at the repository root, adapting the environment according to
+the current project instructions.
 
-Formatação:
+Formatting:
 
 cargo fmt --manifest-path clients/Cargo.toml --all --check
 
-Análise estática:
+Static analysis:
 
 cargo clippy --locked --manifest-path clients/Cargo.toml --workspace --all-targets -- -D warnings
 
-Testes específicos:
+Specific tests:
 
 cargo test --locked --manifest-path clients/Cargo.toml -p freefall-windows --bin freefall-reader
 
-Testes gerais Rust:
+General Rust tests:
 
 cargo test --locked --manifest-path clients/Cargo.toml
 
-Testes Python:
+Python tests:
 
 .\.venv\Scripts\python.exe -m pytest -p no:cacheprovider
 
-Compilação final:
+Final build:
 
 cargo build --release --locked --manifest-path clients/Cargo.toml -p freefall-windows --bin freefall-reader
 
-Diagnósticos do executável compilado (ajuste se CARGO_TARGET_DIR
-estiver definido). --medir roda sem som e mede tempos da API.
+Diagnostics for the compiled executable (adjust if CARGO_TARGET_DIR
+is set). --medir runs without sound and measures API timings.
 
 .\clients\target\release\freefall-reader.exe --vozes
 .\clients\target\release\freefall-reader.exe --medir
 
-Execução interativa com testador:
+Interactive run with a tester:
 
 cargo run --locked --manifest-path clients/Cargo.toml -p freefall-windows --bin freefall-reader
 
-Revisão:
+Review:
 
 git diff --check
 git diff --cached --check
 
-Não habilite FREEFALL_WINDOWS_E2E=1 no computador do usuário.
+Do not enable FREEFALL_WINDOWS_E2E=1 on the user's computer.
 
-Não execute testes que injetem comandos reais de teclado
-ou mouse sem autorização específica.
+Do not run tests that inject real keyboard or
+mouse commands without specific authorization.
 
-Registre o resultado verdadeiro de cada comando, inclusive
-falhas, testes ignorados e limitações do ambiente.
-
---------------------------------------------------
-18. METAS INICIAIS DE DESEMPENHO
---------------------------------------------------
-
-Trate os seguintes valores como metas a serem medidas.
-
-- Início de reprodução local em até 2 segundos no p95.
-- Pausa e parada em até 300 milissegundos no p95.
-- Nenhuma sobreposição de áudio.
-- Nenhuma perda silenciosa de texto.
-- Nenhuma chamada externa durante leitura local.
-- Nenhum bloqueio perceptível da interface.
-- Estabilidade durante 30 minutos de reprodução.
-- Pelo menos 20 ciclos de início e interrupção.
-
-Apresente os números efetivamente medidos.
-
-Diferencie o tempo de geração do áudio do tempo até a saída
-sonora real.
-
-Nunca invente resultados de testes.
+Record the true result of each command, including
+failures, skipped tests, and environment limitations.
 
 --------------------------------------------------
-19. TESTE DE ACEITAÇÃO DO USUÁRIO
+18. INITIAL PERFORMANCE TARGETS
 --------------------------------------------------
 
-O cenário final da primeira implementação deverá permitir:
+Treat the following values as targets to be measured.
 
-1. Abrir freefall-reader.exe.
-2. Abrir uma aula da Claude Academy.
-3. Copiar manualmente alguns parágrafos autorizados.
-4. Colar o conteúdo na janela do leitor.
-5. Escolher uma voz em inglês.
-6. Iniciar a reprodução.
-7. Acompanhar o destaque da frase.
-8. Pausar.
-9. Continuar.
-10. Repetir uma frase.
-11. Alterar a velocidade.
-12. Encerrar a leitura.
+- Local playback start within 2 seconds at p95.
+- Pause and stop within 300 milliseconds at p95.
+- No audio overlap.
+- No silent text loss.
+- No external calls during local reading.
+- No perceptible UI blocking.
+- Stability over 30 minutes of playback.
+- At least 20 start-and-stop cycles.
 
-Repita o teste com um texto autoral em português brasileiro.
+Present the actually measured numbers.
 
-Não publique conteúdo da aula, áudios ou informações pessoais
-no GitHub.
+Differentiate audio generation time from time to actual
+sound output.
 
-Caso não seja possível realizar testes auditivos ou de
-acessibilidade em ambiente físico, registre a pendência
-com precisão e entregue um executável para validação manual.
+Never invent test results.
 
 --------------------------------------------------
-20. ESCOPO DAS PRÓXIMAS ETAPAS
+19. USER ACCEPTANCE TEST
 --------------------------------------------------
 
-Considere a evolução futura do projeto ao tomar decisões
-de arquitetura.
+The final scenario of the first implementation must allow:
 
-L1 — Leitor local por colagem.
-L2 — Retomada, marcadores e modo de concentração.
-L3 — Leitura de seleção em aplicativos e integração à bandeja.
-L4 — Leitura inteligente de páginas da internet.
-L5 — Leitura de documentos e livros digitais.
-L6 — OCR e reconhecimento de textos em imagens.
-L7 — Tradução inteligente para português brasileiro.
-L8 — Tutor, explicações e revisão de conteúdo.
-L9 — Biblioteca, audiolivros, MP3 e podcasts.
-L10 — Validação de acessibilidade e distribuição no Windows.
+1. Opening freefall-reader.exe.
+2. Opening a Claude Academy lesson.
+3. Manually copying a few authorized paragraphs.
+4. Pasting the content into the reader window.
+5. Choosing an English voice.
+6. Starting playback.
+7. Following sentence highlighting.
+8. Pausing.
+9. Resuming.
+10. Repeating a sentence.
+11. Changing the speed.
+12. Stopping reading.
 
-Restrinja as verificações e eventuais correções à L1.
+Repeat the test with an original text in Brazilian Portuguese.
 
-Evite antecipar dependências ou abstrações desnecessárias
-para funcionalidades futuras.
+Do not publish lesson content, audio, or personal information
+on GitHub.
 
---------------------------------------------------
-21. ENTREGA FINAL OBRIGATÓRIA
---------------------------------------------------
-
-Ao finalizar, entregue:
-
-1. Código-fonte funcional.
-2. Executável Windows compilado em Release.
-3. Caminho absoluto do executável no computador.
-4. Instruções simples para iniciar o aplicativo.
-5. Relação de arquivos criados e modificados.
-6. Relatório dos testes executados.
-7. Medições de desempenho disponíveis.
-8. Limitações conhecidas.
-9. Pendências de validação manual.
-10. Documentação atualizada.
-11. Branch própria se houver alterações de código ou documentação.
-12. PR separado para a main se houver diff. Não abra PR vazio.
-13. Checkpoint técnico para continuidade da etapa L2.
-
-Não versione executáveis e artefatos de compilação no Git
-sem uma decisão específica de distribuição.
-
-Preserve o copyright da licença MIT.
-
-Não faça push diretamente na main.
-Não faça merge automático.
-Não altere branches de outros agentes.
-
-Se houver mudanças e validações obrigatórias pendentes, abra o PR
-como rascunho e explique exatamente o que falta.
+If it is not possible to perform auditory or accessibility
+tests in a physical environment, record the pending item
+precisely and deliver an executable for manual validation.
 
 --------------------------------------------------
-22. FORMATO DO RELATÓRIO FINAL
+20. SCOPE OF NEXT STAGES
 --------------------------------------------------
 
-Apresente o resultado organizado nas seguintes seções:
+Consider the future evolution of the project when making
+architectural decisions.
 
-- Resumo executivo.
-- Implementação realizada.
-- Arquitetura adotada.
-- Tecnologias utilizadas.
-- Funcionalidades disponíveis.
-- Como executar.
-- Caminho do executável.
-- Testes aprovados.
-- Testes reprovados.
-- Testes não executados.
-- Desempenho medido.
-- Limitações e problemas encontrados.
-- Link do Pull Request.
-- Hash do commit.
-- Próximo passo recomendado.
+L1 — Local paste-based reader.
+L2 — Resume, bookmarks, and focus mode.
+L3 — Reading selections in applications and tray integration.
+L4 — Smart reading of web pages.
+L5 — Reading documents and e-books.
+L6 — OCR and text recognition in images.
+L7 — Smart translation into Brazilian Portuguese.
+L8 — Tutor, explanations, and content review.
+L9 — Library, audiobooks, MP3, and podcasts.
+L10 — Accessibility validation and distribution on Windows.
+
+Restrict verification and any fixes to L1.
+
+Avoid anticipating unnecessary dependencies or abstractions
+for future features.
 
 --------------------------------------------------
-INSTRUÇÃO FINAL
+21. MANDATORY FINAL DELIVERABLES
 --------------------------------------------------
 
-Comece agora.
+Upon completion, deliver:
 
-Examine a implementação da main e entregue evidência por caso.
-Teste qualquer correção e registre o que ainda depender de validação.
+1. Working source code.
+2. Windows executable compiled in Release mode.
+3. Absolute path of the executable on the computer.
+4. Simple instructions to launch the application.
+5. List of created and modified files.
+6. Report of executed tests.
+7. Available performance measurements.
+8. Known limitations.
+9. Pending manual validation items.
+10. Updated documentation.
+11. Dedicated branch if there are code or documentation changes.
+12. Separate PR to main if there is a diff. Do not open an empty PR.
+13. Technical checkpoint for continuing stage L2.
 
-Você possui autonomia para resolver problemas técnicos
-dentro do escopo definido.
+Do not commit executables or build artifacts to Git
+without a specific distribution decision.
 
-Não encerre o trabalho simplesmente porque encontrou uma
-dificuldade de compilação, dependência ou compatibilidade.
-Investigue a causa e procure alternativas seguras.
+Preserve the MIT license copyright.
 
-Não substitua resultados reais por simulações apresentadas
-como funcionamento comprovado.
+Do not push directly to main.
+Do not auto-merge.
+Do not modify other agents' branches.
 
-O objetivo desta rodada é que eu possa abrir um aplicativo
-no meu computador, colar um texto, escolher uma voz e
-começar a escutar a leitura.
+If there are changes and mandatory validations remain pending, open the PR
+as a draft and explain exactly what is missing.
 
-Ao concluir L1, entregue os resultados e aguarde a próxima
-atribuição antes de iniciar L2.
+--------------------------------------------------
+22. FINAL REPORT FORMAT
+--------------------------------------------------
+
+Present the result organized into the following sections:
+
+- Executive summary.
+- Implementation carried out.
+- Adopted architecture.
+- Technologies used.
+- Available features.
+- How to run.
+- Executable path.
+- Passed tests.
+- Failed tests.
+- Tests not executed.
+- Measured performance.
+- Limitations and issues found.
+- Pull Request link.
+- Commit hash.
+- Recommended next step.
+
+--------------------------------------------------
+FINAL INSTRUCTION
+--------------------------------------------------
+
+Start now.
+
+Examine the implementation on main and deliver evidence per case.
+Test any fix and record what still depends on validation.
+
+You have autonomy to solve technical problems
+within the defined scope.
+
+Do not stop the work simply because you encountered a
+compilation, dependency, or compatibility difficulty.
+Investigate the cause and look for safe alternatives.
+
+Do not replace real results with simulations presented
+as proven functionality.
+
+The goal of this round is for me to be able to open an application
+on my computer, paste a text, choose a voice, and
+start listening to the reading.
+
+Upon completing L1, deliver the results and wait for the next
+assignment before starting L2.
 ```

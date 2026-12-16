@@ -1,14 +1,16 @@
-# Visão, voz e rotinas no Windows
+**English** · [Português (Brasil)](VISAO-E-ROTINAS.pt-BR.md)
 
-Base observada em 16/12/2026 · `2112113` · [Contrato de paridade](PARIDADE.md) · [Casos Windows](CASOS-WINDOWS.md)
+# Vision, voice, and routines on Windows
 
-**Primeira entrega sugerida** — só declarar uma ação concluída com evidência da tela posterior à ação e dentro do escopo autorizado. O contador de comandos, a resposta do modelo e a confirmação do transporte medem coisas diferentes.
+Baseline observed on 16/12/2026 · `2112113` · [Parity contract](PARIDADE.md) · [Windows cases](CASOS-WINDOWS.md)
 
-Este estudo acrescenta ensaios independentes e critérios de entrega. O aplicativo instalado permanece inalterado. As medições abaixo são locais e sintéticas. Não há captura do usuário, chamadas a provedores, carregamento de código externo ou injeção de entrada.
+**Suggested first deliverable** — only declare an action complete with screen evidence after the action and within the authorized scope. The command counter, the model response, and the transport confirmation measure different things.
 
-## Repetir antes de alterar o produto
+This study adds independent trials and delivery criteria. The installed application remains unchanged. The measurements below are local and synthetic. There is no user capture, provider calls, external code loading, or input injection.
 
-Com o ambiente do [README](../README.md) pronto, execute na raiz em PowerShell. A primeira ferramenta descreve o comportamento atual, inclusive defeitos. Saída 0 significa que o diagnóstico terminou. A segunda também exige igualdade entre os pixels produzidos pelos dois caminhos.
+## Repeat before changing the product
+
+With the environment from [README](../README.md) ready, run from the root in PowerShell. The first tool describes the current behavior, including defects. Exit 0 means the diagnosis finished. The second also requires equality between the pixels produced by the two paths.
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
@@ -22,49 +24,51 @@ if ($LASTEXITCODE) { throw "Falha na compilação" }
 if ($LASTEXITCODE) { throw "Falha no ensaio de pixels" }
 ```
 
-### Achados e resultados esperados
+### Findings and expected results
 
-| Caso | Resultado observado em [probe_windows.py](../scripts/probe_windows.py) | Critério de aceite |
+| Case | Observed result in [probe_windows.py](../scripts/probe_windows.py) | Acceptance criterion |
 | --- | --- | --- |
-| V1 · [Verificação visual](../src/freefall/live/agent.py#L623) | Ação em 2,0 s. Após espera simulada sem imagem nova, o avaliador recebeu o quadro de 1,0 s. O controle positivo recebeu o de 2,3 s. O avaliador fictício sempre responde sim. | No primeiro caso, zero avaliações e resultado inconclusivo. No segundo, avaliar somente o quadro posterior. Cobrir atraso do reconhecimento do comando, troca de alvo e interrupção. |
-| V2 · [Janela autorizada](../src/freefall/privacy.py#L105) | Mesmo JPEG sintético 128 × 80. O filtro permitiu, recebeu lista vazia de janelas e permitiu de novo. Após reaprender a região também permitiu. | Esperar verdadeiro, falso, verdadeiro. Invalidar só a geometria afetada, reter até confirmação e bloquear após o prazo. Testar outras dimensões, minimização e retorno. O ensaio isola o filtro utilizado em [bench_live.py](../src/freefall/bench_live.py#L504). Não demonstra exposição real na captura nativa. |
-| A1 · [Lote Live](../src/freefall/live/agent.py#L565) | Para 12 e 13 pedidos o despachante falso recebeu 12 e ambos retornaram sucesso. | Validar o lote inteiro antes da primeira ação. Aceitar 12, recusar 13 com zero despachos e erro explícito. Testar texto multilinha, lista, cancelamento e reentrega. Conferir desenho separadamente. |
-| A2 · [Rótulo em português](../src/freefall/live/resolve.py#L155) | Há apenas “Salvar como”. Tanto “Salvar” quanto “Salvar como” retornaram esse botão. | Aceitar o alvo exato. Pedir esclarecimento para substituição, empate ou controle desativado. Testar “Enviar” e “Enviar cópia”, caixa, acentos, ordem da lista e painel sobreposto. A etapa seguinte precisa revalidar janela e elemento. |
-| R1 · [Rotina](../src/freefall/server/routines.py#L73) | O último passo com autorização e `skipped=True` terminou em `done`, igual ao controle normal. Foi simulada a resposta do despachante. | Interromper, preservar o último ponto confirmado e não contar o passo omitido. Repetir com interrupção no meio de dois passos e verificar zero envios posteriores. |
-| W1 · [Caminho local](../src/freefall/open_links.py#L29) | A validação de links recusou um caminho absoluto com letra de unidade. | Separar caminho de unidade do esquema de URL na classificação e na validação. Conservar as restrições de destino, exigir confirmação de efeitos sensíveis e testar as duas barras, caminho relativo à unidade e protocolo desconhecido. |
+| V1 · [Visual verification](../src/freefall/live/agent.py#L623) | Action at 2,0 s. After a simulated wait with no new image, the evaluator received the 1,0 s frame. The positive control received the 2,3 s one. The mock evaluator always answers yes. | In the first case, zero evaluations and an inconclusive result. In the second, evaluate only the subsequent frame. Cover command recognition delay, target switch, and interruption. |
+| V2 · [Authorized window](../src/freefall/privacy.py#L105) | Same synthetic 128 × 80 JPEG. The filter allowed it, received an empty window list, and allowed it again. After relearning the region it also allowed it. | Expect true, false, true. Invalidate only the affected geometry, hold until confirmation, and block after the deadline. Test other dimensions, minimization, and restoration. The trial isolates the filter used in [bench_live.py](../src/freefall/bench_live.py#L504). It does not demonstrate real exposure in native capture. |
+| A1 · [Live batch](../src/freefall/live/agent.py#L565) | For 12 and 13 requests, the mock dispatcher received 12 and both returned success. | Validate the entire batch before the first action. Accept 12, reject 13 with zero dispatches and an explicit error. Test multiline text, list, cancellation, and redelivery. Check drawing separately. |
+| A2 · [Portuguese label](../src/freefall/live/resolve.py#L155) | Only “Salvar como” exists. Both “Salvar” and “Salvar como” returned that button. | Accept the exact target. Ask for clarification on substitution, tie, or disabled control. Test “Enviar” and “Enviar cópia”, letter case, accents, list order, and overlaid panel. The next step needs to revalidate the window and element. |
+| R1 · [Routine](../src/freefall/server/routines.py#L73) | The last step with authorization and `skipped=True` ended in `done`, just like the normal control. The dispatcher response was simulated. | Interrupt, preserve the last confirmed point, and do not count the skipped step. Repeat with an interruption between two steps and verify zero subsequent sends. |
+| W1 · [Local path](../src/freefall/open_links.py#L29) | Link validation rejected an absolute path with a drive letter. | Separate drive paths from URL schemes in classification and validation. Preserve destination restrictions, require confirmation for sensitive effects, and test both slashes, drive-relative paths, and an unknown protocol. |
 
-## Vídeo da tela · P03, P06, P09 e P10
+## Screen video · P03, P06, P09, and P10
 
-[Protótipo Rust](../scripts/ensaio_video.rs) versus [redimensionamento atual](../clients/windows/src/frame.rs#L133). Pixels BGRA determinísticos, compilação otimizada, duas rodadas de aquecimento e 30 amostras por método com ordem alternada. Cópia de entrada fora do cronômetro. Comparação byte a byte em 2 × 2, 38 × 14 e 3840 × 2160. Saídas idênticas em todos os pares medidos.
+[Rust prototype](../scripts/ensaio_video.rs) versus [current resizing](../clients/windows/src/frame.rs#L133). Deterministic BGRA pixels, optimized compilation, two warm-up rounds, and 30 samples per method in alternating order. Input copy excluded from the timer. Byte-by-byte comparison at 2 × 2, 38 × 14, and 3840 × 2160. Identical outputs across all measured pairs.
 
-| 3840 × 2160 → 1920 × 1080 | Mediana | p95 |
+| 3840 × 2160 → 1920 × 1080 | Median | p95 |
 | --- | ---: | ---: |
-| Redimensionamento atual | 45,6176 ms | 103,3344 ms |
-| Média inteira por canal em blocos de 2 × 2 | 9,1092 ms | 25,5538 ms |
+| Current resizing | 45,6176 ms | 103,3344 ms |
+| Per-channel integer average in 2 × 2 blocks | 9,1092 ms | 25,5538 ms |
 
-Na repetição com os arquivos desta branch a mediana passou de 52,1542 para 11,7577 ms e o p95 de 128,3666 para 30,5899 ms. As duas rodadas indicam ganho de 4,4 a 5 vezes **apenas na etapa de redução**. Havia outros testes em paralelo na primeira rodada. A captura, o JPEG, a transmissão, o modelo e a resposta do aplicativo ficaram fora da medição. Repetir em máquina ociosa e medir de ponta a ponta. Preservar o caminho geral para dimensões ímpares, escalas diferentes ou imagens pequenas. Testar transparência e bordas. O [cliente](../clients/core/src/runner.rs) tem sua própria cadência de atualização. Esta medição não permite inferir FPS.
+In the repeat run with the files on this branch, the median went from 52,1542 to 11,7577 ms and p95 from 128,3666 to 30,5899 ms. Both rounds indicate a 4,4 to 5 times gain **in the downscaling step alone**. Other tests were running in parallel during the first round. Capture, JPEG, transmission, the model, and the application response were outside the measurement. Repeat on an idle machine and measure end to end. Preserve the general path for odd dimensions, different scales, or small images. Test transparency and edges. The [client](../clients/core/src/runner.rs) has its own update cadence. This measurement does not allow inferring FPS.
 
-**Duas decisões diferentes sobre os mesmos pixels.** Em 1920 × 1080, 100 ms após uma tela preta, o [filtro de mudança](../src/freefall/capture/gate.py#L43) ignorou quadrados brancos de 32 e 64 px (0,1259 e 0,5040) e aceitou o de 128 px (2,0144). A função `diff_box` do Live localizou **os três**. Nenhuma das duas indicou mudança no controle estático. Testar texto de progresso, cursor, ruído JPEG e tema escuro antes de mudar o limite global. Reutilizar o cálculo local quando cabível.
+**Two different decisions on the same pixels.** At 1920 × 1080, 100 ms after a black screen, the [change filter](../src/freefall/capture/gate.py#L43) ignored 32 and 64 px white squares (0,1259 and 0,5040) and accepted the 128 px one (2,0144). Live's `diff_box` function located **all three**. Neither indicated a change on the static control. Test progress text, cursor, JPEG noise, and dark theme before changing the global threshold. Reuse the local calculation where appropriate.
 
-### Fila de implementação proposta
+### Proposed implementation queue
 
-Cada linha é um PR independente ou uma série curta. Começar por V1. Não misturar as mudanças do cliente de bandeja ou do leitor L1 com estes ensaios.
+Each row is an independent PR or a short series. Start with V1. Do not mix tray client or L1 reader changes with these trials.
 
-| Ordem | Mudança | Teste que decide a entrega |
+| Order | Change | Test that decides delivery |
 | --- | --- | --- |
-| 1 · P03/P09 | V1 e depois V2. Separar imagem recém-capturada de imagem em cache em [capture.rs](../clients/windows/src/win/capture.rs). Propagar origem e geração da captura até a verificação. | Um quadro antigo reenviado com sequência nova continua inelegível. Tela estática com captura saudável não dispara falha. Ao perder a janela, suspender a sessão e informar o motivo. |
-| 2 · P07/P08 | A1, A2 e R1 em mudanças isoladas. Tratar falha nas tarefas de áudio, vídeo e eventos em [LiveAgent](../src/freefall/live/agent.py#L276). | Simular falha em cada tarefa, encerramento normal e cancelamento simultâneo. Uma transição para desligado, fila vazia e nenhuma ação tardia. Separar silêncio de indisponibilidade da transcrição. |
-| 3 · P03/P10 | Integrar a redução exata por dois após comprovar igualdade. Depois medir reutilização da imagem de cada janela por ciclo e do buffer JPEG. | Verificar identidade da janela, manter pretos os intervalos entre regiões, comparar bytes e p95. Confirmar consumo de memória e tempo entre aquisição e resposta. |
-| 4 · P05/P10 | Medir 16 contra 64 **mapeamentos de coordenadas** em [session.rs](../clients/core/src/session.rs#L60). Guardar metadados com geração e prazo, sem guardar imagens adicionais. | Resposta lenta após 17 e 65 quadros. Mudança de monitor, DPI, janela, foco ou processo invalida o alvo. Exigir nova observação antes de agir. Aumentar o limite sozinho amplia o risco de usar geometria vencida. |
-| 5 · P06/P11 | Ensinar por demonstração. Gravar apenas eventos autorizados, converter alvos em rótulos e parâmetros editáveis, mostrar prévia em português e pedir confirmação para salvar. | Exemplo em editor fictício — abrir exportação, escolher perfil e acompanhar progresso. Excluir segredos e campos protegidos antes de persistir. Sem gesto bruto quando não houver alvo estável. Permitir apagar e cancelar. |
-| 6 · P11 | Retomar rotinas por versão do plano, alvo e modo. Antes do envio registrar pendência. Avançar após confirmação e verificar o efeito antes de concluir. Agendamento fica para depois. | Queda antes/depois do envio e depois da confirmação. Se a resposta se perder, exigir revisão humana. Nunca repetir exportação ou envio incerto. Sem sessão autorizada, PC bloqueado ou rotina alterada, não executar. |
-| 7 · P05/P12 | W1 e leitura estruturada de páginas. Primeiro usar acessibilidade do Windows. Integração opcional com navegador isolado apenas com consentimento, em modo leitura inicial. | Ler uma aula de teste com títulos e ordem corretos, ignorar campos protegidos, parar ao trocar de guia. Nenhuma abertura automática do navegador pessoal. Preservar a L1 offline. |
-| 8 · P02/P10 | Provedor alternativo opcional somente antes da primeira saída e para falha transitória. Revalidar autorização de compartilhamento, destino e orçamento. | Simular indisponibilidade, resposta parcial e erro de autenticação. Só a primeira situação pode mudar de provedor. Exibir custos medidos, estimados e desconhecidos separadamente. |
+| 1 · P03/P09 | V1 and then V2. Separate a newly captured image from a cached image in [capture.rs](../clients/windows/src/win/capture.rs). Propagate capture source and generation through to verification. | An old frame resent with a new sequence remains ineligible. A static screen with healthy capture does not trigger a failure. When losing the window, suspend the session and report the reason. |
+| 2 · P07/P08 | A1, A2, and R1 in isolated changes. Handle failures in the audio, video, and event tasks in [LiveAgent](../src/freefall/live/agent.py#L276). | Simulate a failure in each task, normal shutdown, and concurrent cancellation. One transition to off, empty queue, and no late actions. Separate silence from transcription unavailability. |
+| 3 · P03/P10 | Integrate exact downscaling by two after proving equality. Then measure per-cycle reuse of each window's image and of the JPEG buffer. | Verify window identity, keep gaps between regions black, compare bytes and p95. Confirm memory consumption and time between acquisition and response. |
+| 4 · P05/P10 | Measure 16 versus 64 **coordinate mappings** in [session.rs](../clients/core/src/session.rs#L60). Store metadata with generation and expiration, without storing additional images. | Slow response after 17 and 65 frames. A change in monitor, DPI, window, focus, or process invalidates the target. Require a new observation before acting. Raising the limit alone increases the risk of using stale geometry. |
+| 5 · P06/P11 | Teach by demonstration. Record only authorized events, convert targets into editable labels and parameters, show a preview in Portuguese, and ask for confirmation to save. | Example in a mock editor — open export, choose a profile, and track progress. Exclude secrets and protected fields before persisting. No raw gesture when there is no stable target. Allow deleting and canceling. |
+| 6 · P11 | Resume routines by plan version, target, and mode. Record a pending state before sending. Advance after confirmation and verify the effect before completing. Scheduling is deferred for later. | Crash before/after sending and after confirmation. If the response is lost, require human review. Never repeat an uncertain export or send. Without an authorized session, when the PC is locked, or if the routine changed, do not execute. |
+| 7 · P05/P12 | W1 and structured page reading. Use Windows accessibility first. Optional integration with an isolated browser only with consent, in initial read-only mode. | Read a test lesson with correct headings and order, ignore protected fields, stop when switching tabs. No automatic opening of the personal browser. Preserve offline L1. |
+| 8 · P02/P10 | Optional fallback provider only before the first output and for transient failures. Revalidate sharing authorization, destination, and budget. | Simulate unavailability, partial response, and authentication error. Only the first situation may switch providers. Display measured, estimated, and unknown costs separately. |
 
-**Já existe na base.** Atualização da geometria dos monitores a cada ciclo, espera por nova tabela de elementos, deduplicação por identificador de chamada, composição por linhas e bloqueio de gravação das notas. Preservar. Para a deduplicação, repetir o mesmo identificador durante e depois de uma chamada, depois emitir o mesmo conteúdo com outro identificador. Esperar um efeito no primeiro grupo e novo efeito apenas para a nova intenção.
+**Already in the codebase.** Monitor geometry updates on every cycle, waiting for a new element table, deduplication by call identifier, row-based composition, and write blocking for notes. Preserve these. For deduplication, repeat the same identifier during and after a call, then emit the same content with another identifier. Expect one effect in the first group and a new effect only for the new intent.
 
-**Como medir avanço.** Contabilizar sucesso a partir do estado final independente do aplicativo fictício. Registrar separadamente comandos emitidos, confirmados, omitidos, efeitos duplicados, tempo até o primeiro acerto, p50/p95 e custo por tarefa realmente concluída. Rodar ao menos 30 pares sob carga comparável. Uma execução rápida no alvo errado conta como erro.
+**How to measure progress.** Count success from the independent final state of the mock application. Record separately commands issued, confirmed, skipped, duplicate effects, time to first success, p50/p95, and cost per truly completed task. Run at least 30 pairs under comparable load. A fast execution on the wrong target counts as an error.
 
-## Prompt para o agente executor
+<a id="prompt-para-o-agente-executor"></a>
 
-> Trabalhe no PERSONAL-ASSIST-WIN, exclusivamente para Windows. Confira AGENTS.md, README.md e docs/PARIDADE.md. Crie uma branch própria a partir da main atualizada. Comece só por V1 deste documento. Execute scripts/probe_windows.py, registre o quadro antigo que chega ao avaliador e converta o caso em teste de regressão em tests/test_live.py. Confira o contrato de captura e de confirmação. Sem quadro elegível, retorne inconclusivo sem gastar uma avaliação e sem repetir a ação. Preserve a checagem inicial sem ação anterior e o caminho de sucesso com quadro novo. Cubra também prazo expirado, troca de alvo e cancelamento. Se a origem do quadro em cache não puder ser distinguida pelo protocolo, documente a limitação e proponha um PR específico. Rode as suítes do README com entrada real desligada. Publique resultados reais e limitações no PR, sem merge. Não altere o leitor, a bandeja ou credenciais. Depois siga a ordem acima em PRs distintos.
+## Prompt for the executor agent
+
+> Work on PERSONAL-ASSIST-WIN, exclusively for Windows. Check AGENTS.md, README.md, and docs/PARIDADE.md. Create your own branch from an up-to-date main. Start only with V1 of this document. Run scripts/probe_windows.py, record the old frame that reaches the evaluator, and convert the case into a regression test in tests/test_live.py. Check the capture and confirmation contracts. Without an eligible frame, return inconclusive without spending an evaluation and without repeating the action. Preserve the initial check with no prior action and the success path with a new frame. Also cover expired deadline, target switch, and cancellation. If the source of the cached frame cannot be distinguished by the protocol, document the limitation and propose a specific PR. Run the suites from the README with real input disabled. Publish real results and limitations in the PR, without merging. Do not change the reader, the tray, or credentials. Then follow the order above in separate PRs.

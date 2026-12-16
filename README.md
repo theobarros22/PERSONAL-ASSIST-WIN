@@ -1,59 +1,61 @@
-![Personal Assist Win para Windows x64. Sua voz, sua tela, no seu ritmo.](docs/identidade/capa.svg)
+![Personal Assist Win for Windows x64. Your voice, your screen, your pace.](docs/identidade/cover.svg)
+
+**English** · [Português (Brasil)](README.pt-BR.md)
 
 # Personal Assist Win
 
-**Ouça um texto enquanto estuda, faça uma pergunta por voz ou peça orientação sobre uma janela do Windows.** Você pode usar o leitor sozinho ou abrir o assistente pela bandeja do sistema.
+**Listen to a lesson, ask a question by voice, or get help finding a command in a Windows app.** Open the reader on its own, or use the assistant from the system tray.
 
-[Experimentar a leitura](#experimente-a-leitura) · [Testar sem controlar o computador](#testar-sem-controlar-o-computador) · [Ver o plano](docs/WINDOWS.md) · [Contribuir](CONTRIBUTING.md)
+[Try the reader](#try-the-reader) · [Test without controlling the desktop](#test-without-controlling-the-desktop) · [Roadmap](docs/WINDOWS.md) · [Contribute](CONTRIBUTING.md)
 
-> **Windows x64 · Em desenvolvimento.** O projeto está em validação. Mantenha sua instalação de uso diário separada. Acesso ao código e às discussões requer convite enquanto o repositório for privado.
+> **Windows x64 · In development.** Keep this build separate from your everyday installation. While the repository is private, access to the code and discussions is by invitation.
 
-## O que você pode fazer
+## What can I do?
 
-Para testar voz, tela e controle, comece pelo [guia de configuração da bandeja e do provedor](clients/windows/README.md). O modo de orientação (`guide`) serve para pedir instruções. O modo Drive permite agir com sua autorização. Se manter um atalho pressionado for difícil, o cliente de linha de comando aceita pedidos escritos com `--text`. Para ouvir um texto, basta o leitor.
-
-| Recurso | Experimente | O que vale saber |
+| Feature | Try it | Good to know |
 | --- | --- | --- |
-| <img src="docs/identidade/leitura.svg" alt="" width="32"> **Leitura** | Cole um texto, escolha uma voz e acompanhe a frase destacada. | O leitor usa vozes instaladas no Windows. Funciona sem internet, conta ou chave de API. |
-| <img src="docs/identidade/voz.svg" alt="" width="32"> **Voz** | Com a bandeja configurada, segure **Ctrl + Espaço**, fale e solte para enviar. | O microfone e a transcrição precisam estar configurados. O provedor pode cobrar pelo uso. |
-| <img src="docs/identidade/tela.svg" alt="" width="32"> **Tela** | No modo de orientação, pergunte onde fica um comando em uma janela de teste. | Confira o que será compartilhado. Use conteúdo fictício ao experimentar. |
-| <img src="docs/identidade/controle.svg" alt="" width="32"> **Controle** | Ao receber um pedido de permissão, confira o resumo e decida se quer prosseguir. | O modo Drive pede autorização para usar mouse e teclado. Pressione **Esc duas vezes** para interromper a sessão. |
+| <img src="docs/identidade/leitura.svg" alt="" width="32"> **Read aloud** | Paste a passage, choose a voice and follow the highlighted sentence. | The reader uses installed Windows voices. It works without an internet connection, account or API key. |
+| <img src="docs/identidade/voz.svg" alt="" width="32"> **Voice** | With the tray app configured, hold **Ctrl + Space**, speak and release to send. | You need a microphone and transcription. Your provider may charge for usage. |
+| <img src="docs/identidade/tela.svg" alt="" width="32"> **Screen** | In Guide mode, ask where to find a command in a test window. | Check which windows are in scope. Use sample content when experimenting. |
+| <img src="docs/identidade/controle.svg" alt="" width="32"> **Control** | Read each permission request before deciding whether to proceed. | Drive asks for permission to use your mouse and keyboard. Press **Esc twice** to stop the session. |
 
-## Experimente a leitura
+For voice, screen guidance and control, start with the [tray and provider setup guide](clients/windows/README.md). Use `guide` to ask for directions. Drive can act with your permission. If holding down a shortcut is difficult, the command-line client also accepts written requests via `--text`.
 
-O leitor ainda não tem um download publicado no GitHub. Se você participa dos testes e não programa, peça à equipe uma cópia de teste e a identificação da versão. Com a cópia em mãos, abra `freefall-reader.exe`.
+## Try the reader
 
-Se está começando pelo código, [prepare o ambiente](#preparar-um-ambiente-de-desenvolvimento) e [compile os executáveis](#compilar-o-leitor-e-o-assistente). A primeira versão do leitor (L1) é um executável separado do instalador do assistente (MSI).
+There is no reader download on GitHub yet. If you're testing without a development environment, ask the team for a test build and its revision. Open `freefall-reader.exe`.
 
-1. Cole o trecho abaixo e escolha uma voz em português do Brasil. Se não houver uma, procure **Adicionar vozes** em **Configurações → Hora e idioma → Fala** no Windows.
-2. Pressione **Ouvir**. Escute a sequência das frases. Se usar o destaque visual, confira se ele acompanha a fala.
-3. Experimente **Pausar**, **Continuar** e **Repetir frase**. Use **Parar** para encerrar.
+Building from source? [Set up your environment](#set-up-a-development-environment) and [build both apps](#build-the-reader-and-assistant). The first reader version (L1) is separate from the assistant installer (MSI). These instructions use the current Portuguese button labels.
 
-> Hoje vou estudar em blocos curtos. Primeiro, escuto uma ideia. Depois, faço uma pausa e explico o que entendi com minhas palavras.
+1. Paste the passage below and select an English voice. If you need one, look for **Add voices** in **Settings → Time & language → Speech**.
+2. Select **Ouvir** (Listen). Listen to the sequence of sentences. If you use highlighting, check that it follows the voice.
+3. Try **Pausar** (Pause), **Continuar** (Resume) and **Repetir frase** (Repeat sentence). Select **Parar** (Stop) to finish.
 
-A primeira versão lê **texto colado**. A extração automática de páginas e documentos está no [plano da Leitura Inteligente](docs/superpowers/plans/2026-12-16-leitura-inteligente.md). Ainda precisamos validar a experiência com NVDA, escala de 200%, alto contraste, voz em inglês e sessões de 30 minutos.
+> Today I'll study in short blocks. First, I'll listen to one idea. Then I'll pause and explain it in my own words.
 
-## Como o assistente funciona
+The current reader works with **pasted text**. Automatic extraction from web pages and documents is on the [Intelligent Reading roadmap](docs/superpowers/plans/2026-12-16-leitura-inteligente.md). We still need to validate NVDA, 200% scaling, high contrast, English narration and 30-minute sessions.
 
-O [cliente Windows em Rust](clients/windows/README.md) cuida da bandeja, do microfone, da captura e das permissões. Ele conversa pelo [canal de sessão local](protocol/README.md) com o motor Python no mesmo PC. O motor interpreta o pedido e devolve orientações ou ações ao cliente.
+## How it works
 
-**Privacidade.** A conexão local entre cliente e motor não garante que todo o processamento aconteça no PC. Conforme o modo e o provedor, áudio, texto ou imagens podem sair da máquina. Antes de usar o assistente, confira o provedor e as janelas que podem ser vistas. Para ouvir um texto sem esse fluxo, abra apenas o leitor.
+The [Rust client](clients/windows/README.md) handles the system tray, microphone, capture and permission prompts. It communicates with the Python engine on the same PC through a [local session](protocol/README.md). The engine interprets requests and returns guidance or actions to the client.
 
-## Ajude a construir
+**Privacy.** Depending on the mode and provider, audio, text or screen images may leave your PC. Check the provider and which windows are visible before using the assistant. To listen to a passage without using this pipeline, open the standalone reader.
 
-Uma boa primeira contribuição pode ser testar se o leitor permite retomar uma aula sem perder a frase, explicar onde a instalação travou ou escrever um teste que reproduza uma falha. O [guia de contribuição](CONTRIBUTING.md) traz exemplos e um modelo de relato.
+## Help shape the project
 
-| Para conhecer | Abra |
+Try resuming a lesson without losing your place, describe where setup became confusing or write a test that reproduces a bug. The [contribution guide](CONTRIBUTING.md) includes first tasks and a report template.
+
+| I want to understand… | Start here |
 | --- | --- |
-| O que já existe e como comprovar | [Contrato de paridade](docs/PARIDADE.md) · [Inventário de 478 casos](docs/CASOS-WINDOWS.md) |
-| A próxima melhoria na verificação de tela | [Visão, voz e rotinas](docs/VISAO-E-ROTINAS.md) · [Missão V1 de verificação visual](docs/VISAO-E-ROTINAS.md#prompt-para-o-agente-executor) |
-| Como testar a leitura | [Roteiro de acessibilidade](docs/superpowers/plans/leitura-inteligente/VALIDACAO.md) · [Missão de validação L1](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md) |
-| Como trabalhar na base | [Regras do projeto](AGENTS.md) · [Medições do fluxo simulado](BENCHMARKS.md) · [CI em Windows](.github/workflows/ci.yml) |
-| Como usar os símbolos do projeto | [Identidade visual e ícones](docs/identidade/README.md) |
+| What works and how to prove it | [Parity criteria](docs/PARIDADE.md) · [Inventory of 478 cases](docs/CASOS-WINDOWS.md) |
+| The next improvement to screen verification | [Vision, voice and routines](docs/VISAO-E-ROTINAS.md) · [V1 assignment](docs/VISAO-E-ROTINAS.md#prompt-for-the-executor-agent) |
+| How to test the reader | [Accessibility checks](docs/superpowers/plans/leitura-inteligente/VALIDACAO.md) · [L1 validation prompt](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md) |
+| How to work on this codebase | [Project rules](AGENTS.md) · [Simulated benchmarks](BENCHMARKS.en.md) · [Windows CI](.github/workflows/ci.yml) |
+| How to use the project artwork | [Visual identity and icons](docs/identidade/README.md) |
 
-## Preparar um ambiente de desenvolvimento
+## Set up a development environment
 
-Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC com as ferramentas de compilação C++ e Windows SDK. Execute no disco de projetos, em uma pasta nova. O acesso ao repositório é privado.
+Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC, the C++ build tools and the Windows SDK. Work in a new directory on a data drive. You need access to this private repository.
 
 ```powershell
 git clone https://github.com/theobarros22/PERSONAL-ASSIST-WIN.git
@@ -63,7 +65,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe scripts/windows_lock.py check-lock --target windows
 ```
 
-## Testar sem controlar o computador
+## Test without controlling the desktop
 
 ```powershell
 $env:FREEFALL_WINDOWS_E2E = "0"
@@ -73,11 +75,11 @@ $env:PYTHONUTF8 = "1"
 cargo test --locked --manifest-path clients/Cargo.toml --workspace
 ```
 
-O teste de desktop permanece desativado. Alguns testes usam um modelo falso, outros simulam interfaces. Confira os casos ignorados antes de informar cobertura.
+Real desktop input stays disabled. Some tests use a fake model or simulate application interfaces. Review all skipped cases before reporting coverage.
 
-### Diagnóstico sem microfone, captura ou rede
+### Offline diagnostic
 
-Com o ambiente pronto, veja como o motor reage a uma tela simulada. O comando não envia entradas ao Windows.
+Try the engine on a simulated screen without a microphone, capture, network or input injection.
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
@@ -85,17 +87,15 @@ $env:FREEFALL_WINDOWS_E2E = "0"
 & .\.venv\Scripts\python.exe scripts\probe_windows.py
 ```
 
-O resultado é um JSON. Compare o campo `check` com o [caso V1](docs/VISAO-E-ROTINAS.md). O código de saída zero indica que o diagnóstico terminou, inclusive quando ele reproduz uma falha.
+Compare the JSON field `check` with [case V1](docs/VISAO-E-ROTINAS.md). Exit code zero means the diagnostic completed. It can still reproduce a bug.
 
-## Compilar o leitor e o assistente
+## Build the reader and assistant
 
 ```powershell
 cargo build --release --locked --manifest-path clients/Cargo.toml -p freefall-windows --bin freefall-reader --bin freefall-windows
 .\clients\target\release\freefall-reader.exe --vozes
 ```
 
-Com o diretório de saída padrão, abra `clients\target\release\freefall-reader.exe`, cole um texto de teste, escolha uma voz instalada e inicie a leitura. Para usar a bandeja, consulte o [guia do cliente](clients/windows/README.md). Use um ambiente de teste separado. O assistente pode enviar conteúdo a provedores conforme o modo escolhido.
+With the default output directory, open `clients\target\release\freefall-reader.exe` and [try the sample](#try-the-reader). To use the system tray, follow the [client guide](clients/windows/README.md) in an isolated test environment. The MSI installs the client and engine. Some internal names remain for compatibility.
 
-O MSI instala o cliente e o motor. O leitor L1 é um executável separado. Os nomes internos de alguns binários, módulos, chaves e variáveis permanecem por compatibilidade. A marca do produto, a distribuição e o desenvolvimento são deste repositório.
-
-[Licença MIT](LICENSE) · [Avisos de terceiros](clients/windows/THIRD_PARTY.md)
+[MIT license](LICENSE) · [Third-party notices](clients/windows/THIRD_PARTY.md)

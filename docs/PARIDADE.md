@@ -1,50 +1,52 @@
-# Contrato de paridade do Personal Assist Win
+**English** · [Português (Brasil)](PARIDADE.pt-BR.md)
 
-**Estado inicial • em validação.** A nova base pode evoluir em paralelo. A troca da instalação de uso diário só é recomendada depois de provar os mesmos resultados, proteções e condições de recuperação no Windows. Não perder recursos que o cliente Windows já conquistou, inclusive a leitura independente.
+# Personal Assist Win parity contract
 
-## Fontes e limites
+**Initial state • under validation.** The new codebase can evolve in parallel. Switching the daily-use installation is only recommended after proving the same results, protections, and recovery conditions on Windows. Do not lose features that the Windows client has already achieved, including independent reading.
 
-- O material de produto fornecido em português, de 14/12/2026, orienta os cenários da experiência abaixo. Identificação do HTML por SHA-256 `c1048e9c7ba278de3651e37d013a5588ea438542df8a80e2072d4d6bc9597399`. O arquivo, as mídias, os scripts e os dados de navegação permanecem fora do projeto. A descrição de um produto não comprova implementação ou desempenho aqui.
-- [Inventário do cliente](CASOS-WINDOWS.md) com um item para cada declaração identificada. Os nomes são pistas de comportamento. Confirmar também precondições, parâmetros e asserções antes de considerar um teste portado. Nenhuma caixa é fechada só pela semelhança do nome.
-- A conferência por caminhos encontrou os 102 arquivos do motor, 19 do núcleo cliente e 40 de 41 do cliente Windows sob os mesmos caminhos. O arquivo de definição do MSI foi renomeado e adaptado. Há 187 de 190 arquivos do conjunto Python. Presença não garante conteúdo idêntico ou funcionamento. São comparações com a base integrada, sem incorporar PRs em aberto.
-- Três módulos de teste de scripts descontinuados tinham 22 funções. Somam-se duas verificações de publicação por gerenciador de pacotes. Preservar suas garantias nos critérios de distribuição abaixo. Dois testes do MSI foram adaptados à CI e ainda falta testar o fluxo de publicação. Não contabilizar esses itens como aprovados.
+## Sources and limits
 
-## Cenários de aceite
+- The product material provided in Portuguese, dated 14/12/2026, guides the experience scenarios below. HTML identification by SHA-256 `c1048e9c7ba278de3651e37d013a5588ea438542df8a80e2072d4d6bc9597399`. The file, media, scripts, and browsing data remain outside the project. A product description does not prove implementation or performance here.
+- [Client inventory](CASOS-WINDOWS.md) with one item for each identified declaration. Names are clues to behavior. Also confirm preconditions, parameters, and assertions before considering a test ported. No checkbox is closed based on name similarity alone.
+- The path check found all 102 engine files, 19 client core files, and 40 of 41 Windows client files under the same paths. The MSI definition file was renamed and adapted. There are 187 of 190 files from the Python suite. Presence does not guarantee identical content or functionality. These are comparisons against the integrated codebase, without incorporating open PRs.
+- Three test modules for discontinued scripts had 22 functions. Added to these are two package manager publishing checks. Preserve their guarantees in the distribution criteria below. Two MSI tests were adapted for CI, and the publishing flow still needs to be tested. Do not count these items as passed.
 
-Cada cenário deve ter um teste determinístico com componentes simulados. Quando envolver hardware ou interface, registrar também um ensaio em Windows com perfil descartável. Ações de entrada real exigem autorização expressa. Usar apenas conteúdo sintético, sem enviar, excluir ou pagar de verdade.
+## Acceptance scenarios
 
-| ID | Fluxo e estado atual | Prova mínima de conclusão |
+Each scenario must have a deterministic test with simulated components. When it involves hardware or UI, also record a trial on Windows with a disposable profile. Real input actions require explicit authorization. Use only synthetic content, without actually sending, deleting, or paying.
+
+| ID | Flow and current state | Minimum proof of completion |
 | --- | --- | --- |
-| P01 | Primeira abertura, bandeja e atalho. Há bandeja e inicialização local. | Iniciar pelo menu, bandeja e atalho configurável. Resolver colisão, informar microfone e tela e permitir cancelar. Reiniciar com as opções corretas. |
-| P02 | Texto e voz. A bandeja processa um pedido por vez. | Ditar, corrigir pelo teclado e continuar falando na mesma sessão. Preservar tarefa e contexto. Mostrar transcrição parcial e final sem duplicar comandos. |
-| P03 | Visão e áudio contínuos. Captura e envio de áudio discreto existem. | Ver a janela autorizada enquanto fala e age. Testar fila limitada, descarte de quadros antigos, mudança de DPI, segundo monitor, desconexão e retomada sem repetir uma ação. Indicar quando cada sensor está ligado. |
-| P04 | Resposta durante o pedido. Pendente de prova. | Atualizar intenção ou guia enquanto a fala continua. Permitir correção antes de agir. Nunca executar efeito sensível a partir de hipótese parcial. |
-| P05 | Navegação. Existem execução, UI Automation e modos de operação. | Em aplicativo de teste abrir, localizar, clicar, digitar, rolar, usar atalhos e alternar janela. Conferir alvo e resultado após cada etapa. Esperar tela lenta e interromper se o alvo sumir. Simulação e guia não injetam entrada. Segundo plano não rouba foco. |
-| P06 | Ensino visual. Há desenho e sobreposição. | Em um editor de teste, ensinar a adicionar uma máscara, circular o controle e numerar passos. Ajustar cores, contraste e duração. Mover ou apagar marca ao mudar a janela. Não recapturar a própria camada. |
-| P07 | Intervenção. Há Esc duplo e arbitragem de entrada. | Parar pelo botão, mesmo atalho de início ou Esc duplo. Movimento humano assume prioridade. Esvaziar a fila e soltar teclas e botões, inclusive durante confirmação ou reconexão. Recomeço só por intenção explícita. |
-| P08 | Segurança. Há autenticação e cartão de confirmação. | Recusar sessão sem credencial, destino fora do loopback e consentimento inválido. Antes de enviar, apagar ou pagar, mostrar ação, destino e efeito. Negar por padrão em expiração, troca de alvo ou cancelamento. Testar conteúdo da página tentando dar ordens. |
-| P09 | Privacidade de ponta a ponta. Auditoria pendente. | Captura limitada à seleção, exclusão de campos protegidos e bloqueio de telas sensíveis. Sem persistir mídia por padrão. Inspecionar temporários, histórico, logs e relatórios após queda. Informar destino externo e retenção antes de enviar. Não prometer retenção zero de terceiros. |
-| P10 | Velocidade e custo. Há [ensaio simulado](../BENCHMARKS.md). | Controlar separadamente ritmo do ponteiro e perfil de processamento. Mostrar uso e custo quando conhecidos, permitir limite e parar a transmissão ao encerrar. Medir p50/p95 de fala, retorno, quadro até ação, cancelamento e conclusão em ao menos 30 repetições por cenário, junto com acerto e custo. |
-| P11 | Companheiro, histórico, tarefas e rotinas. Suporte parcial no protocolo. | Acompanhar, alternar e concluir tarefas, inserir resposta com revisão, editar e limpar memória, criar e cancelar rotina. Recuperar a sessão sem duplicar efeitos nem compartilhar dados entre usuários. |
-| P12 | Leitura e acessibilidade. L1 implementada. | [Validar L1](superpowers/plans/leitura-inteligente/VALIDACAO.md), NVDA, 200%, alto contraste, inglês, perda da saída de áudio e 30 minutos. Manter leitura offline sem depender do assistente. Resposta falada do assistente e leitor de documentos são fluxos distintos. |
-| P13 | Distribuição. MSI independente, leitor ainda separado. | Em VM limpa instalar, atualizar, falhar e reverter sem perder a última versão funcional. Recusar pacote ausente, arquivo extra, subpasta inesperada, arquitetura incorreta, hash divergente e assinatura não confiável. Verificar manifesto, origem, atalhos, disponibilidade do leitor, desinstalação, credenciais e migração repetível. Publicar somente o que a CI verificou. |
+| P01 | First launch, tray, and shortcut. Tray and local startup exist. | Launch from the menu, tray, and configurable shortcut. Resolve collisions, report microphone and screen, and allow cancellation. Restart with the correct options. |
+| P02 | Text and voice. The tray processes one request at a time. | Dictate, correct via keyboard, and keep speaking in the same session. Preserve task and context. Show partial and final transcripts without duplicating commands. |
+| P03 | Continuous vision and audio. Capture and discrete audio submission exist. | See the authorized window while speaking and acting. Test bounded queue, dropping old frames, DPI change, second monitor, disconnection, and resumption without repeating an action. Indicate when each sensor is on. |
+| P04 | Response during the request. Proof pending. | Update intent or guidance while speech continues. Allow correction before acting. Never execute a sensitive effect from a partial hypothesis. |
+| P05 | Navigation. Execution, UI Automation, and operating modes exist. | In a test app, open, locate, click, type, scroll, use shortcuts, and switch windows. Verify target and result after each step. Wait for slow screens and abort if the target disappears. Simulation and guide do not inject input. Background does not steal focus. |
+| P06 | Visual teaching. Drawing and overlay exist. | In a test editor, teach how to add a mask, circle the control, and number steps. Adjust colors, contrast, and duration. Move or erase markings when the window changes. Do not recapture its own layer. |
+| P07 | Intervention. Double Esc and input arbitration exist. | Stop via the button, the same start shortcut, or double Esc. Human movement takes priority. Flush the queue and release keys and buttons, including during confirmation or reconnection. Restart only on explicit intent. |
+| P08 | Security. Authentication and confirmation card exist. | Reject sessions without credentials, non-loopback destinations, and invalid consent. Before sending, deleting, or paying, show action, destination, and effect. Deny by default on expiration, target change, or cancellation. Test page content attempting to issue commands. |
+| P09 | End-to-end privacy. Audit pending. | Capture limited to selection, exclusion of protected fields, and blocking of sensitive screens. Do not persist media by default. Inspect temporary files, history, logs, and reports after a crash. Inform about external destination and retention before sending. Do not promise zero third-party retention. |
+| P10 | Speed and cost. A [simulated trial](../BENCHMARKS.en.md) exists. | Control pointer pace and processing profile separately. Show usage and cost when known, allow a limit, and stop streaming on exit. Measure p50/p95 for speech, response, frame-to-action, cancellation, and completion over at least 30 repetitions per scenario, alongside accuracy and cost. |
+| P11 | Companion, history, tasks, and routines. Partial support in the protocol. | Track, switch, and complete tasks, insert response with review, edit and clear memory, create and cancel routines. Recover the session without duplicating effects or sharing data between users. |
+| P12 | Reading and accessibility. L1 implemented. | [Validate L1](superpowers/plans/leitura-inteligente/VALIDACAO.md), NVDA, 200%, high contrast, English, loss of audio output, and 30 minutes. Keep offline reading without depending on the assistant. Spoken assistant response and document reader are distinct flows. |
+| P13 | Distribution. Standalone MSI, reader still separate. | On a clean VM, install, upgrade, fail, and roll back without losing the last working version. Reject missing packages, extra files, unexpected subfolders, wrong architecture, mismatched hashes, and untrusted signatures. Verify manifest, origin, shortcuts, reader availability, uninstallation, credentials, and repeatable migration. Publish only what CI has verified. |
 
-## Protocolo que precisa ser demonstrado
+## Protocol that needs to be demonstrated
 
-A direção importa. [Contrato Rust](../clients/protocol/src/lib.rs) e [schema](../protocol/freefall-protocol.v1.json) definem 19 nomes de saída e 15 de entrada. Constante declarada não comprova fluxo funcional.
+Direction matters. [Rust contract](../clients/protocol/src/lib.rs) and [schema](../protocol/freefall-protocol.v1.json) define 19 outbound names and 15 inbound names. A declared constant does not prove a working flow.
 
-| Direção | Comportamento observado ou pendência |
+| Direction | Observed behavior or pending item |
 | --- | --- |
-| Cliente → motor | Há referências a `session.create`, `input.text.append`, `input.audio.end`, `computer.command.results`, `computer.input.nack`, `confirm.reply`, `client.state`, `media.frame.meta`, `ax.result` e `ax.elements`. Verificar emissão e efeito ponta a ponta. |
-| Cliente → motor | Comprovar ou implementar `live.start`, `live.stop`, `task.activate`, `task.dismiss`, `task.finish`, `memory.set`, `routines.set`, `answer.insert` e `draw.event`. |
-| Motor → cliente | Decodificação específica de `session.created`, `computer.label.updated`, `computer.commands`, `confirm.request`, `say`, `error`, `ax.query` e `task.updated`. O [executor](../clients/core/src/runner.rs) trata estados terminais da tarefa. Receber texto não comprova síntese de voz. |
-| Motor → cliente | O decodificador genérico perde o conteúdo de `computer.safety.started`, `computer.safety.finished`, `ink.draw`, `clock.report`, `live.state`, `live.transcript` e `live.activity`. A [sessão](../clients/core/src/session.rs) ignora a variante genérica. Desenho via comando é outro caminho. |
+| Client → engine | There are references to `session.create`, `input.text.append`, `input.audio.end`, `computer.command.results`, `computer.input.nack`, `confirm.reply`, `client.state`, `media.frame.meta`, `ax.result`, and `ax.elements`. Verify emission and end-to-end effect. |
+| Client → engine | Prove or implement `live.start`, `live.stop`, `task.activate`, `task.dismiss`, `task.finish`, `memory.set`, `routines.set`, `answer.insert`, and `draw.event`. |
+| Engine → client | Specific decoding for `session.created`, `computer.label.updated`, `computer.commands`, `confirm.request`, `say`, `error`, `ax.query`, and `task.updated`. The [runner](../clients/core/src/runner.rs) handles terminal task states. Receiving text does not prove speech synthesis. |
+| Engine → client | The generic decoder loses the content of `computer.safety.started`, `computer.safety.finished`, `ink.draw`, `clock.report`, `live.state`, `live.transcript`, and `live.activity`. The [session](../clients/core/src/session.rs) ignores the generic variant. Drawing via command is another path. |
 
-A lista atual de capacidades traz `ax.query`, `ax.elements` e `draw`. Testar e habilitar `live`, `voice.out`, `draw.visible` e `routines` somente com suporte real. Tratar mensagens desconhecidas sem executar efeitos.
+The current capabilities list includes `ax.query`, `ax.elements`, and `draw`. Test and enable `live`, `voice.out`, `draw.visible`, and `routines` only with real support. Handle unknown messages without executing effects.
 
-## Ordem para o agente executor
+## Order for the executing agent
 
-1. Conferir a [base](../README.md), o [plano Windows](WINDOWS.md), as branches e os PRs. Executar as duas suítes. Classificar cada exclusão por plataforma, recurso, dependência ou autorização. Repetir os quatro ensaios de desktop relatados anteriormente em ambiente autorizado, sem contabilizá-los antecipadamente.
-2. Em PR separado, criar testes de contrato dos 34 eventos. Começar por estado, transcrição e atividade em sessão simulada, incluindo mensagens inválidas, encerramento e reconexão. Propagar dados tipados até o estado de interface. Preservar a recusa por padrão. Nenhuma captura real nesta etapa.
-3. Fechar os controles de P07–P09 antes de ampliar a autonomia. Validar P01–P06 e P10–P12 por fluxos completos. Trabalhar o leitor em paralelo somente em arquivos independentes. Consolidar P13 após comprovar os binários.
-4. Para cada entrega registrar IDs W e P, pré-condição, teste, resultado esperado e obtido, versão, SHA, ambiente, evidência sem dados pessoais, regressão e reversão. Se algum caso não tiver equivalente, explicar a diferença e obter decisão antes de encerrar. Manter todas as funcionalidades já aprovadas.
+1. Check the [codebase](../README.md), the [Windows plan](WINDOWS.md), the branches, and the PRs. Run both suites. Classify each exclusion by platform, feature, dependency, or authorization. Repeat the four previously reported desktop trials in an authorized environment, without counting them in advance.
+2. In a separate PR, create contract tests for all 34 events. Start with state, transcript, and activity in a simulated session, including invalid messages, shutdown, and reconnection. Propagate typed data all the way to the UI state. Preserve deny-by-default. No real capture in this stage.
+3. Close the P07–P09 controls before expanding autonomy. Validate P01–P06 and P10–P12 through complete flows. Work on the reader in parallel only in independent files. Consolidate P13 after verifying the binaries.
+4. For each deliverable, record W and P IDs, precondition, test, expected and actual results, version, SHA, environment, evidence without personal data, regression, and rollback. If any case has no equivalent, explain the difference and obtain a decision before closing. Keep all previously approved features.

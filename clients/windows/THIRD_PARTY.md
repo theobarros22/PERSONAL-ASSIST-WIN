@@ -1,3 +1,5 @@
+**English** · [Português (Brasil)](THIRD_PARTY.pt-BR.md)
+
 # Third-party code in the Windows client
 
 ## carbongotfound/reach
