@@ -1320,7 +1320,10 @@ class Session:
         self.ax_windows = [r for r in wins if isinstance(r, list)] if isinstance(wins, list) else []
         self.ax_frame = reply.get("frame")
         if self.frame_guard is not None:
-            self.frame_guard.learn(self.ax_frame, self.ax_windows)
+            self.frame_guard.learn(self.ax_frame, wins)
+            pending = self._pending_frame
+            if pending and self.frame_guard.unknown == (pending.width, pending.height):
+                self._pending_frame = None
         return [e for e in reply.get("elements", []) if isinstance(e, dict)]
 
     async def refresh_guard(self):

@@ -388,12 +388,18 @@ impl<T: Transport> Client<T> {
             }
             BrainEvent::AxQuery(q) => {
                 // Only the bound target's elements; without one, nothing (no other app is read).
-                let (elements, frame) = match (self.binding(), self.frames.back().map(|(_, m)| *m)) {
+                let (elements, frame, windows) = match (self.binding(), self.frames.back().map(|(_, m)| *m)) {
                     (Some(target), Some(m)) => {
                         let tree = self.b.ax.tree(target, m.region, m.frame)?;
-                        (privacy::element_table(&tree, target, m.frame).0, Some(m.frame))
+                        // Re-enumerate even when capture stopped (e.g. minimization).
+                        let windows = privacy::window_rects(target, &self.b.capture.windows(), m.region, m.frame);
+                        (
+                            privacy::element_table(&tree, target, m.frame).0,
+                            Some(m.frame),
+                            Some(windows),
+                        )
                     }
-                    _ => (Vec::new(), None),
+                    _ => (Vec::new(), None, None),
                 };
                 let app = match &self.cfg.scope {
                     CaptureScope::Private { name, .. } => Some(name.clone()),
@@ -406,6 +412,7 @@ impl<T: Transport> Client<T> {
                         app,
                         elements,
                         frame,
+                        windows,
                     },
                 )?;
             }

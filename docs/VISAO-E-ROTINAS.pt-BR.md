@@ -8,6 +8,8 @@ Base observada em 16/12/2026 · `2112113` · [Contrato de paridade](PARIDADE.pt-
 
 **Origem das imagens.** Com `capture.origin`, o cliente informa `generation` e `reused` junto à sequência. Uma leitura nova pode repetir os mesmos pixels. Se qualquer janela da composição vier do cache, a geração fica igual e a imagem não comprova o resultado da ação. O motor aguarda os metadados correspondentes antes de liberar os pixels e desconta o tempo conhecido entre captura e envio. Clientes antigos continuam compatíveis, sem prova da origem. A fila do sistema, o transporte e uma troca de alvo com retorno entre observações ainda podem afetar a confirmação.
 
+**V2 no filtro de janela.** No modo privado, a consulta de acessibilidade do cliente Windows volta a enumerar as janelas visíveis do processo autorizado e converte as áreas para pixels do último recorte. Lista vazia ou inválida invalida aquela resolução. O filtro retém os quadros até uma confirmação válida. Passados 2 s, o bloqueio é definitivo para esse ensaio, mesmo sem novos quadros. O diagnóstico deve indicar verdadeiro, falso, verdadeiro. O filtro adicional é instalado pelo ensaio privado em `bench_live.py`. A captura nativa continua responsável pela máscara. A enumeração pode mudar entre consultas. Uma janela real minimizada sem nova consulta ou quadro continua pendente de validação.
+
 As medições são locais e sintéticas. O ensaio usa dados simulados, sem captura de tela, chamadas a provedores ou injeção de comandos.
 
 ## Repetir antes de alterar o produto
@@ -71,4 +73,4 @@ Cada linha é um PR independente ou uma série curta. V1 concluída dentro dos l
 
 ## Prompt para o agente executor
 
-> Implemente a V2 no filtro de janela em um PR separado. Teste perda e retorno da janela, resolução diferente e bloqueio após o prazo. Preserve a V1, a bandeja e o leitor.
+> Valide a V2 em janela de teste autorizada, com minimização, restauração, múltiplos monitores e mudança de escala. Verifique se a última consulta chega quando a captura para. Não injete entrada. Registre limites antes de ampliar a cobertura.

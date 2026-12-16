@@ -261,6 +261,7 @@ fn private_background_session_acts_on_the_target_without_the_pointer() {
     c.pump(T).unwrap();
     let res = brain.expect("ax.result");
     assert_eq!(res["app"], json!("FixtureApp"));
+    assert_eq!(res["windows"], json!([[12, 12, 1256, 776]]));
     assert_eq!(res["elements"].as_array().unwrap().len(), 2);
     assert!(h.ax_reads.borrow().iter().all(|b| *b == APP));
 }
