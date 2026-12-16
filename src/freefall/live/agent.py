@@ -44,7 +44,7 @@ Tools:
   @"target" is a short description of a visible element ("search field", "Search button", "second result"); Freefall locates it. A ref from find (@t1) also works. Never write pixel coordinates.
   To fill a field: click @"the field", then type "text", then press enter if it should submit.
 - find(target): check whether an element exists and where; returns a ref like t1.
-- check(question): yes/no question about the current screen, answered by a fast verifier. Use it to confirm an outcome instead of guessing.
+- check(question): yes/no question about the current screen, answered by a fast verifier. Use it to confirm an outcome instead of guessing. If inconclusive, report uncertainty and do not repeat the action.
 - say(text): show a short message on screen (for things the user must read).
 - draw(lines): draw on the user's screen to show where, never acting, one line per item:
     circle @"target" 30    step 1 @"target" "Type here"    label @"target" "This one"    arrow 40 40 @"target"
@@ -114,21 +114,16 @@ REF = re.compile(r'(?:(?<=^)|(?<=[\s(,]))@(?:"([^"]+)"|\'([^\']+)\'|(t\d+)\b)')
 REF_VERBS = POINTER | {"point"}
 RAW_TOLERANCE_PX = 16
 
-# check: how long to wait for a frame taken after the last action, and the
-# margin past its acknowledgement before a frame counts as showing it.
-CHECK_WAIT_S = 1.2
-CHECK_SETTLE_S = 0.15
 
-
-def shows_after_act(f: Frame, acted: float) -> bool:
-    """A frame that can confirm an action acknowledged at session time `acted`.
+def shown_after(f: Frame, cutoff: float) -> bool:
+    """Whether a frame's pixels can show the screen after session time `cutoff`.
 
     `f.t` is when the frame reached the session. When the client also said
-    when the pixels were captured (meta `captured`, on its clock, at or
-    before `client_ts`), the frame counts from that earlier moment instead:
-    a frame captured before the action but delivered after it stays
-    ineligible. A cached image resent by the client as a fresh capture
-    cannot be told apart here (see docs/VISAO-E-ROTINAS)."""
+    when the pixels were captured (meta `captured`, on its clock, finite and
+    at or before `client_ts`), the frame counts from that earlier moment: a
+    frame captured before the action but delivered after it stays
+    ineligible. A cached image resent as a new capture cannot be told apart
+    here (see docs/VISAO-E-ROTINAS)."""
     t = f.t
     meta = getattr(f, "meta", None) or {}
     captured, ts = meta.get("captured"), meta.get("client_ts")
@@ -142,12 +137,7 @@ def shows_after_act(f: Frame, acted: float) -> bool:
         and captured <= ts
     ):
         t -= ts - captured
-    return t > acted + CHECK_SETTLE_S
-
-
-def inconclusive(reason: str) -> dict:
-    """check result without a verifier answer: neither yes nor no."""
-    return {"ok": False, "answer": "inconclusive", "error": reason}
+    return t > cutoff
 
 
 @dataclass
@@ -304,6 +294,7 @@ class LiveAgent:
         self.audio_q: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=500)
         self.act_lock = asyncio.Lock()
         self.last_act_t: float | None = None
+        self._last_act_scope: tuple | None = None
         self.agent_text = ""
         self.user_text = ""
         self.closed = False
@@ -620,6 +611,9 @@ class LiveAgent:
                     resolved, err = await self._resolve_line(line.strip())
                     if err:
                         return {"ok": False, "done": done, "error": err}
+                    # A cancelled dispatch has no acknowledgement to verify.
+                    self._last_act_scope = self._check_scope()
+                    self.last_act_t = None
                     out = await self.s.live_act([resolved])
                     status = out[-1] if out else "no result"
                     done.append(status)
@@ -656,32 +650,53 @@ class LiveAgent:
             out = await self.s.live_act(ready)
         return {"ok": not any("denied" in o or "error" in o or "not drawn" in o for o in out), "done": out}
 
+    def _check_scope(self) -> tuple:
+        s = self.s
+        # A background app capture is independent of the foreground window.
+        front = s.state.get("frontmost_app") if s.capture_mode == "screen" else None
+        return s.target_app, s.capture_mode, s.display, front
+
     async def tool_check(self, question: str = "") -> dict:
-        acted = self.last_act_t
-        if acted is None:
-            # No earlier action: the current screen is the evidence.
-            frame = self.s.ring.newest()
-        else:
-            # Only a frame taken after the last action can confirm it. When
-            # none arrives in time, answer "inconclusive": no verifier call,
-            # and never fall back to the newest (older) frame (VISAO V1).
-            frame = await self.s.ring.wait_for(lambda f: shows_after_act(f, acted), timeout=CHECK_WAIT_S)
-            if frame is None:
-                return inconclusive("no screen frame taken after the last action yet; check again, do not act again")
-            if self.last_act_t != acted:
-                return inconclusive("another action ran while waiting; check again for that one")
-            newest = self.s.ring.newest()
-            if newest is not None and shows_after_act(newest, acted):
-                frame = newest
-        if frame is None:
+        act_t = self.last_act_t
+        act_scope = self._last_act_scope
+        start_target = self._check_scope()
+        start_interrupts = self.metrics.interrupts
+        inconclusive = {"ok": False, "error": "inconclusive: action or session changed"}
+
+        def invalidated() -> bool:
+            return (
+                self.closed
+                or self.s.turn_busy()
+                or self.s.guard_tripped()
+                or self.act_lock.locked()
+                or self.metrics.interrupts != start_interrupts
+                or self.last_act_t != act_t
+                # Each dispatch takes a new snapshot, even if the clock ties.
+                or self._last_act_scope is not act_scope
+                or self._check_scope() != start_target
+            )
+
+        if invalidated() or (act_scope is not None and (act_t is None or act_scope != start_target)):
+            return inconclusive
+
+        frame = self.s.ring.newest()
+        if act_t is not None:
+            cutoff = act_t + 0.15
+            # Prefer the latest eligible frame. wait_for scans oldest first.
+            if frame is None or not shown_after(frame, cutoff):
+                frame = await self.s.ring.wait_for(lambda f: shown_after(f, cutoff), timeout=1.2)
+                if invalidated():
+                    return inconclusive
+                if frame is None or not shown_after(frame, cutoff):
+                    return {"ok": False, "error": "inconclusive: no fresh frame after action"}
+        elif frame is None:
             return {"ok": False, "error": "no screen frame"}
         q = Question(name="check", kind="predicate", instructions=question or "Is the task done?")
         async with asyncio.timeout(8):
             answers = await self.decider.decide([q], images=[frame])
         self.metrics.decisions += 1
-        if self.last_act_t != acted:
-            # The answer describes the screen before a newer action.
-            return inconclusive("another action ran during the check; check again for that one")
+        if invalidated():
+            return inconclusive
         p = answers[0].probability if answers else None
         if p is None:
             return {"ok": False, "error": "no answer"}

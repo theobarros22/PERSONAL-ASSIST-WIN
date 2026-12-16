@@ -1318,134 +1318,234 @@ def test_live_start_error_hides_proxy_passwords_with_slash_or_at(monkeypatch, ca
         assert "Pr0xy" not in text and "S3cret" not in text, text
 
 
-# ---- check after an action (docs/VISAO-E-ROTINAS V1) ------------------------
-# An image older than the last action must never confirm it. Fake verifier
-# that always says yes: any "yes" on a stale frame would be the bug.
+def _make_check_agent(s, probability=0.9):
+    decider = AsyncMock()
+    decider.decide.return_value = [Mock(probability=probability)]
+    return LiveAgent(s, None, None, decider)
 
 
-def check_agent(acted, frames=(), monkeypatch=None, wait_s=0.05):
-    from freefall.capture.ring import FrameRing
-    from freefall.live import agent as agent_mod
-
-    if monkeypatch is not None:
-        monkeypatch.setattr(agent_mod, "CHECK_WAIT_S", wait_s)
-    ring = FrameRing()
-    for t in frames:
-        ring.push(Frame(b"jpeg", 1280, 831, t))
-    seen = []
-
-    async def decide(questions, images):
-        seen.extend(f.seq for f in images)
-        return [Mock(probability=0.95)]
-
-    agent = LiveAgent.__new__(LiveAgent)
-    agent.s = Mock(ring=ring, live_act=AsyncMock())
-    agent.decider = Mock(decide=decide)
-    agent.metrics = agent_mod.LiveMetrics()
-    agent.last_act_t = acted
-    return agent, ring, seen
+def _frame(t):
+    return Frame(b"", 1, 1, t)
 
 
-def test_check_never_confirms_an_action_with_an_older_frame(monkeypatch):
-    agent, _, seen = check_agent(2.0, frames=[1.0], monkeypatch=monkeypatch)
-    out = asyncio.run(agent.tool_check("Is it saved?"))
-    assert out["answer"] == "inconclusive" and not out["ok"]
-    assert "do not act again" in out["error"]
-    assert seen == [] and agent.metrics.decisions == 0  # no evaluation spent
-    agent.s.live_act.assert_not_called()  # the action is not repeated
-
-
-def test_check_judges_only_the_frame_taken_after_the_action(monkeypatch):
-    agent, ring, seen = check_agent(2.0, frames=[1.0, 2.3], monkeypatch=monkeypatch)
-    out = asyncio.run(agent.tool_check())
-    assert out == {"ok": True, "answer": "yes", "probability": 0.95}
-    assert seen == [ring.newest().seq] == [2] and agent.metrics.decisions == 1
-
-
-def test_check_prefers_the_newest_frame_after_the_action(monkeypatch):
-    agent, _, seen = check_agent(2.0, frames=[1.0, 2.3, 2.6], monkeypatch=monkeypatch)
-    assert asyncio.run(agent.tool_check())["answer"] == "yes"
-    assert seen == [3]
-
-
-def test_check_waits_for_a_frame_that_arrives_after_the_action(monkeypatch):
-    agent, ring, seen = check_agent(2.0, frames=[1.0], monkeypatch=monkeypatch, wait_s=2.0)
-
+def test_tool_check_initial_without_action_preserves_positive_and_empty_ring():
     async def run():
-        task = asyncio.create_task(agent.tool_check())
-        await asyncio.sleep(0.02)
-        ring.push(Frame(b"jpeg", 1280, 831, 2.4))
-        return await task
+        s, _ = local_session()
+        agent = _make_check_agent(s, probability=0.85)
+        s.ring = type(s.ring)()
+        empty = await agent.tool_check("ready?")
+        f0 = s.ring.push(_frame(0.5))
+        ready = await agent.tool_check("ready?")
+        return empty, ready, f0, agent
 
-    assert asyncio.run(run())["answer"] == "yes"
-    assert seen == [2]
-
-
-def test_check_without_an_earlier_action_reads_the_current_screen(monkeypatch):
-    agent, _, seen = check_agent(None, frames=[1.0], monkeypatch=monkeypatch)
-    assert asyncio.run(agent.tool_check())["answer"] == "yes"
-    assert seen == [1] and agent.metrics.decisions == 1
-
-
-def test_check_times_out_inconclusive_on_frames_inside_the_settle_margin(monkeypatch):
-    # 2.1 and 2.15 are after the acknowledgement but inside the 0.15 s margin.
-    agent, _, seen = check_agent(2.0, frames=[2.1, 2.15], monkeypatch=monkeypatch)
-    out = asyncio.run(agent.tool_check())
-    assert out["answer"] == "inconclusive" and seen == [] and agent.metrics.decisions == 0
+    empty, ready, f0, agent = asyncio.run(run())
+    assert empty == {"ok": False, "error": "no screen frame"}
+    assert ready == {"ok": True, "answer": "yes", "probability": 0.85}
+    assert agent.metrics.decisions == 1
+    assert agent.decider.decide.await_count == 1
+    assert agent.decider.decide.await_args.kwargs["images"] == [f0]
 
 
-def test_check_late_acknowledgement_uses_the_capture_time_not_the_arrival(monkeypatch):
-    # The frame reached the session after the acknowledgement (t=2.5) but the
-    # client captured it 1 s before sending it: it shows the screen at ~1.5.
-    agent, ring, seen = check_agent(2.0, monkeypatch=monkeypatch)
-    ring.push(Frame(b"jpeg", 1280, 831, 2.5, meta={"client_ts": 10.0, "captured": 9.0}))
-    assert asyncio.run(agent.tool_check())["answer"] == "inconclusive"
-    assert seen == []
-    # Captured after the action: eligible.
-    ring.push(Frame(b"jpeg", 1280, 831, 2.6, meta={"client_ts": 10.1, "captured": 10.05}))
-    assert asyncio.run(agent.tool_check())["answer"] == "yes"
-    assert seen == [2]
-
-
-def test_check_cancelled_while_waiting_spends_no_evaluation(monkeypatch):
-    agent, _, seen = check_agent(2.0, frames=[1.0], monkeypatch=monkeypatch, wait_s=5.0)
-
+def test_tool_check_waits_past_the_exact_cutoff():
     async def run():
-        task = asyncio.create_task(agent.tool_check())
-        await asyncio.sleep(0.02)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
+        s, _ = local_session()
+        agent = _make_check_agent(s, probability=0.92)
+        agent.last_act_t = 2.0
+        s.ring.push(_frame(2.15))  # exact cutoff boundary is not eligible
+
+        task = asyncio.create_task(agent.tool_check("done?"))
+        await asyncio.sleep(0)
+        assert not task.done()
+        fresh = s.ring.push(_frame(2.16))
+        res = await task
+        return res, fresh, agent
+
+    res, fresh, agent = asyncio.run(run())
+    assert res == {"ok": True, "answer": "yes", "probability": 0.92}
+    assert agent.metrics.decisions == 1
+    assert agent.decider.decide.await_args.kwargs["images"] == [fresh]
+
+
+def test_tool_check_timeout_returns_inconclusive_without_evaluation():
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s, probability=0.99)
+        agent.last_act_t = 2.0
+        s.ring.push(_frame(1.0))
+        s.ring.push(_frame(2.15))
+
+        async def expire(predicate, timeout):
+            assert timeout == 1.2
+            assert not predicate(s.ring.newest())
+            return None
+
+        s.ring.wait_for = expire
+        result = await agent.tool_check()
+        assert not result["ok"] and result["error"].startswith("inconclusive")
+        assert "answer" not in result and agent.metrics.decisions == 0
+        agent.decider.decide.assert_not_awaited()
 
     asyncio.run(run())
-    assert seen == [] and agent.metrics.decisions == 0
-    agent.s.live_act.assert_not_called()
 
 
-def test_check_inconclusive_when_another_action_runs_while_waiting(monkeypatch):
-    agent, ring, seen = check_agent(2.0, frames=[1.0], monkeypatch=monkeypatch, wait_s=2.0)
-
+def test_check_waits_for_ack_and_uses_the_latest_eligible_frame():
     async def run():
-        task = asyncio.create_task(agent.tool_check())
-        await asyncio.sleep(0.02)
-        agent.last_act_t = 3.0  # a new action on another target
-        ring.push(Frame(b"jpeg", 1280, 831, 2.5))  # after the first, before the second
-        return await task
+        s, _ = local_session()
+        entered, release = asyncio.Event(), asyncio.Event()
+        agent = _make_check_agent(s)
+        decider = agent.decider
+        s.clock.now = Mock(return_value=1.0)
 
-    out = asyncio.run(run())
-    assert out["answer"] == "inconclusive" and "another action" in out["error"]
-    assert seen == [] and agent.metrics.decisions == 0
+        async def dispatch(lines):
+            entered.set()
+            await release.wait()
+            return ["press tab (ok)"]
+
+        s.live_act = AsyncMock(side_effect=dispatch)
+        action = asyncio.create_task(agent.tool_act(["press tab"]))
+        await entered.wait()
+        s.ring.push(_frame(1.8))
+        assert not (await agent.tool_check())["ok"]
+        decider.decide.assert_not_awaited()
+        s.clock.now.return_value = 2.0
+        release.set()
+        assert (await action)["ok"]
+        assert agent.last_act_t == 2.0
+        s.ring.push(_frame(2.3))
+        latest = s.ring.push(_frame(2.6))
+        assert (await agent.tool_check())["answer"] == "yes"
+        assert decider.decide.await_args.kwargs["images"] == [latest]
+        s.live_act.assert_awaited_once()
+
+    asyncio.run(run())
 
 
-def test_check_inconclusive_when_another_action_runs_during_the_evaluation(monkeypatch):
-    agent, _, seen = check_agent(2.0, frames=[2.3], monkeypatch=monkeypatch)
+def test_check_discards_a_late_answer_after_target_change():
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
 
-    async def decide(questions, images):
-        seen.extend(f.seq for f in images)
-        agent.last_act_t = 2.8  # the target changed while the verifier looked
-        return [Mock(probability=0.95)]
+        async def decide(questions, images):
+            s.target_app = "other"
+            return [Mock(probability=0.95)]
 
-    agent.decider = Mock(decide=decide)
-    out = asyncio.run(agent.tool_check())
-    assert out["answer"] == "inconclusive"
-    assert seen == [1] and agent.metrics.decisions == 1  # one evaluation, not a second
+        agent.decider.decide.side_effect = decide
+        result = await agent.tool_check()
+        assert not result["ok"] and "answer" not in result
+        assert agent.metrics.decisions == 1
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("kind", ["target_app", "capture_mode", "focus", "interrupts", "action"])
+def test_tool_check_inconclusive_on_state_change(kind):
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
+        agent.last_act_t = 2.0
+
+        async def mutate(*args, **kwargs):
+            if kind == "target_app":
+                s.target_app = "other"
+            elif kind == "capture_mode":
+                s.capture_mode = "app"
+            elif kind == "focus":
+                s.state["frontmost_app"] = "editor"
+            elif kind == "action":
+                agent.last_act_t = 2.5
+            else:
+                agent.metrics.interrupts += 1
+            return _frame(2.3)
+
+        s.ring.wait_for = mutate
+        res = await agent.tool_check("ok?")
+        assert res["ok"] is False
+        assert res["error"].startswith("inconclusive")
+        assert agent.decider.decide.await_count == 0
+        assert agent.metrics.decisions == 0
+
+    asyncio.run(run())
+
+
+def test_tool_check_propagates_cancelled_error():
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
+        agent.last_act_t = 2.0
+        s.ring.wait_for = AsyncMock(side_effect=asyncio.CancelledError())
+        with pytest.raises(asyncio.CancelledError):
+            await agent.tool_check("ok?")
+        assert agent.decider.decide.await_count == 0
+        assert agent.metrics.decisions == 0
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_check_rejects_changed_scope_or_missing_ack_after_dispatch(cancel):
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
+        s.live_act = AsyncMock(return_value=["press tab (ok)"])
+        if cancel:
+            s.live_act.side_effect = asyncio.CancelledError()
+            with pytest.raises(asyncio.CancelledError):
+                await agent.tool_act(["press tab"])
+        else:
+            assert (await agent.tool_act(["press tab"]))["ok"]
+            s.target_app = "other"
+        s.ring.push(_frame(s.clock.now() + 1))
+        result = await agent.tool_check()
+        assert not result["ok"] and result["error"].startswith("inconclusive")
+        agent.decider.decide.assert_not_awaited()
+        s.live_act.assert_awaited_once()
+
+    asyncio.run(run())
+
+
+def test_tool_check_uses_capture_time_not_arrival_after_a_late_frame():
+    # Reached the session after the action (t=2.5) but the client captured
+    # the pixels 1 s before sending them: they show the screen at ~1.5.
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s, probability=0.97)
+        agent.last_act_t = 2.0
+        s.ring = type(s.ring)()
+        s.ring.push(Frame(b"", 1, 1, 2.5, meta={"client_ts": 10.0, "captured": 9.0}))
+
+        async def expire(predicate, timeout):
+            assert not predicate(s.ring.newest())
+            return None
+
+        wait_for, s.ring.wait_for = s.ring.wait_for, expire
+        stale = await agent.tool_check("saved?")
+        assert agent.metrics.decisions == 0
+        agent.decider.decide.assert_not_awaited()
+        s.ring.wait_for = wait_for
+        # Captured after the action: eligible and evaluated once.
+        fresh = s.ring.push(Frame(b"", 1, 1, 2.6, meta={"client_ts": 10.1, "captured": 10.05}))
+        ok = await agent.tool_check("saved?")
+        return stale, ok, fresh, agent
+
+    stale, ok, fresh, agent = asyncio.run(run())
+    assert not stale["ok"] and stale["error"].startswith("inconclusive")
+    assert ok == {"ok": True, "answer": "yes", "probability": 0.97}
+    assert agent.metrics.decisions == 1
+    assert agent.decider.decide.await_args.kwargs["images"] == [fresh]
+
+
+@pytest.mark.parametrize("captured", [None, True, float("nan"), float("inf"), 10.5])
+def test_tool_check_ignores_an_unusable_capture_time(captured):
+    # Missing, boolean, non-finite or later than `ts`: judged by arrival as before.
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s, probability=0.9)
+        agent.last_act_t = 2.0
+        s.ring = type(s.ring)()
+        meta = {"client_ts": 10.0} if captured is None else {"client_ts": 10.0, "captured": captured}
+        fresh = s.ring.push(Frame(b"", 1, 1, 2.5, meta=meta))
+        return await agent.tool_check(), fresh, agent
+
+    res, fresh, agent = asyncio.run(run())
+    assert res == {"ok": True, "answer": "yes", "probability": 0.9}
+    assert agent.decider.decide.await_args.kwargs["images"] == [fresh]
