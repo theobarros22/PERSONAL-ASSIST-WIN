@@ -557,6 +557,34 @@ def voice_check(cfg: Config, probe=None) -> tuple[str, str | None]:
     )
 
 
+def cmd_codex_login(args) -> int:
+    """Explicit browser sign-in only. Never sign out or replace API-key credentials."""
+    from .providers import chatgpt, windows_codex
+
+    exe = chatgpt.find_codex()
+    if not exe:
+        print(chatgpt.INSTALL_HINT)
+        return 1
+    state = chatgpt.login_status(exe)
+    if not args.status and state == "signed-out":
+        print("Complete sign-in with ChatGPT in your browser.", flush=True)
+        result = windows_codex.login(exe, os.environ)
+        if result != "ok":
+            print(f"Codex login: {result}")
+            return 1
+        state = chatgpt.login_status(exe)
+    print(
+        {
+            "chatgpt": "Signed in with ChatGPT.",
+            "api-key": "Codex uses an API key. Switch to ChatGPT in Codex first.",
+            "signed-out": "Signed out. Run personal-assist-win codex-login to sign in.",
+            "unknown": "Codex status unavailable. Check the installed CLI version.",
+            "timeout": "Codex status timed out.",
+        }[state]
+    )
+    return 0 if state == "chatgpt" else 1
+
+
 def chatgpt_plan_check(cfg: Config, find=None, status=None) -> tuple[str, str | None]:
     """(status line, fix or None) for "Use my ChatGPT plan". Runs only
     `codex login status` and reports its category: never a token, never the
@@ -580,10 +608,11 @@ def chatgpt_plan_check(cfg: Config, find=None, status=None) -> tuple[str, str | 
         "api-key": "signed in with an API key (not a ChatGPT plan)",
         "signed-out": "not signed in",
         "unknown": "sign-in state unknown",
+        "timeout": "sign-in check timed out",
     }[state]
     line = f"Codex CLI at {codex}, {words}" + ("; selected" if selected else "; use it with --provider chatgpt:")
     fix = None
-    if selected and state in ("signed-out", "unknown"):
+    if selected and state != "chatgpt":
         fix = f"The ChatGPT plan is selected but the Codex CLI is {words}. {chatgpt.SIGN_IN_HINT}"
     return line, fix
 
@@ -1297,6 +1326,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     r.add_argument("--quiet", action="store_true", help="hide mapped OS events")
     r.set_defaults(func=cmd_run)
+
+    if sys.platform == "win32":
+        login = sub.add_parser("codex-login", help="sign in with your ChatGPT plan using the installed Codex CLI")
+        login.add_argument("--status", action="store_true", help="check sign-in without opening the browser")
+        login.set_defaults(func=cmd_codex_login)
 
     d = sub.add_parser("doctor", help="check permissions, keys and providers")
     common(d)
