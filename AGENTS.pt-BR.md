@@ -11,4 +11,4 @@ Esta é a base de desenvolvimento do Personal Assist Win. Responda em português
 5. Rode os testes Python e Rust do README. Confira a CI e documente falhas, casos ignorados e o que não foi ensaiado em hardware.
 6. Para a Leitura Inteligente, a L1 já existe. [Comece por esta missão](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.pt-BR.md). Não recrie o leitor.
 
-Se o acesso ao repositório privado falhar, informe o bloqueio. Não troque de repositório para contorná-lo.
+Se o acesso ao repositório falhar, informe o bloqueio. Não troque de repositório para contorná-lo.

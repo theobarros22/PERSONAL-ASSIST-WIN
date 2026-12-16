@@ -8,7 +8,7 @@
 
 [Experimentar a leitura](#experimente-a-leitura) · [Testar sem controlar o computador](#testar-sem-controlar-o-computador) · [Ver o plano](docs/WINDOWS.pt-BR.md) · [Contribuir](CONTRIBUTING.pt-BR.md)
 
-> **Windows x64 · Em desenvolvimento.** O projeto está em validação. Mantenha sua instalação de uso diário separada. Acesso ao código e às discussões requer convite enquanto o repositório for privado.
+> **Windows x64 · Em desenvolvimento.** O projeto está em validação. Mantenha sua instalação de uso diário separada.
 
 ## O que você pode fazer
 
@@ -55,7 +55,7 @@ Uma boa primeira contribuição pode ser testar se o leitor permite retomar uma 
 
 ## Preparar um ambiente de desenvolvimento
 
-Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC com as ferramentas de compilação C++ e Windows SDK. Execute no disco de projetos, em uma pasta nova. O acesso ao repositório é privado.
+Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC com as ferramentas de compilação C++ e Windows SDK. Execute no disco de projetos, em uma pasta nova.
 
 ```powershell
 git clone https://github.com/theobarros22/PERSONAL-ASSIST-WIN.git
@@ -99,5 +99,11 @@ cargo build --release --locked --manifest-path clients/Cargo.toml -p freefall-wi
 Com o diretório de saída padrão, abra `clients\target\release\freefall-reader.exe`, cole um texto de teste, escolha uma voz instalada e inicie a leitura. Para usar a bandeja, consulte o [guia do cliente](clients/windows/README.pt-BR.md). Use um ambiente de teste separado. O assistente pode enviar conteúdo a provedores conforme o modo escolhido.
 
 O MSI instala o cliente e o motor. O leitor L1 é um executável separado. Os nomes internos de alguns binários, módulos, chaves e variáveis permanecem por compatibilidade. A marca do produto, a distribuição e o desenvolvimento são deste repositório.
+
+## Licença e créditos
+
+O Personal Assist Win é criado por [Theo Barros](https://github.com/theobarros22) e foi construído a partir do [Freefall](https://github.com/walidboulanouar/freefall), de Walid Boulanouar e colaboradores. É um projeto separado, não uma versão oficial do Freefall.
+
+Você pode usar, modificar e redistribuir o código, inclusive comercialmente. Mantenha as linhas de copyright e o texto MIT do arquivo [LICENSE](LICENSE) em toda cópia ou parte substancial. Se publicar algo baseado neste projeto, pedimos também (como cortesia, não como condição da licença) um link para este repositório e para o Freefall.
 
 [Licença MIT](LICENSE) · [Avisos de terceiros](clients/windows/THIRD_PARTY.pt-BR.md)

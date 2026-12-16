@@ -8,7 +8,7 @@
 
 [Try the reader](#try-the-reader) · [Test without controlling the desktop](#test-without-controlling-the-desktop) · [Roadmap](docs/WINDOWS.md) · [Contribute](CONTRIBUTING.md)
 
-> **Windows x64 · In development.** Keep this build separate from your everyday installation. While the repository is private, access to the code and discussions is by invitation.
+> **Windows x64 · In development.** Keep this build separate from your everyday installation.
 
 ## What can I do?
 
@@ -55,7 +55,7 @@ Try resuming a lesson without losing your place, describe where setup became con
 
 ## Set up a development environment
 
-Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC, the C++ build tools and the Windows SDK. Work in a new directory on a data drive. You need access to this private repository.
+Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC, the C++ build tools and the Windows SDK. Work in a new directory on a data drive.
 
 ```powershell
 git clone https://github.com/theobarros22/PERSONAL-ASSIST-WIN.git
@@ -97,5 +97,11 @@ cargo build --release --locked --manifest-path clients/Cargo.toml -p freefall-wi
 ```
 
 With the default output directory, open `clients\target\release\freefall-reader.exe` and [try the sample](#try-the-reader). To use the system tray, follow the [client guide](clients/windows/README.md) in an isolated test environment. The MSI installs the client and engine. Some internal names remain for compatibility.
+
+## License and credits
+
+Personal Assist Win is created by [Theo Barros](https://github.com/theobarros22) and builds on [Freefall](https://github.com/walidboulanouar/freefall), by Walid Boulanouar and contributors. It is a separate project, not an official Freefall release.
+
+You can use, change and redistribute the code, including commercially. Keep the copyright lines and the MIT text from [LICENSE](LICENSE) in every copy or substantial portion. If you publish something based on this project, we also ask (as a courtesy, not a license condition) that you link back to this repository and to Freefall.
 
 [MIT license](LICENSE) · [Third-party notices](clients/windows/THIRD_PARTY.md)
