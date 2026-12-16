@@ -48,7 +48,7 @@ Try resuming a lesson without losing your place, describe where setup became con
 | I want to understand… | Start here |
 | --- | --- |
 | What works and how to prove it | [Parity criteria](docs/PARIDADE.md) · [Inventory of 478 cases](docs/CASOS-WINDOWS.md) |
-| The next improvement to screen verification | [Vision, voice and routines](docs/VISAO-E-ROTINAS.md) · [V1 assignment](docs/VISAO-E-ROTINAS.md#prompt-for-the-executor-agent) |
+| Screen verification after V1 | [Vision, voice and routines](docs/VISAO-E-ROTINAS.md) · [Next capture task](docs/VISAO-E-ROTINAS.md#prompt-for-the-executor-agent) |
 | How to test the reader | [Accessibility checks](docs/superpowers/plans/leitura-inteligente/VALIDACAO.md) · [L1 validation prompt](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md) |
 | How to work on this codebase | [Project rules](AGENTS.md) · [Simulated benchmarks](BENCHMARKS.en.md) · [Windows CI](.github/workflows/ci.yml) |
 | How to use the project artwork | [Visual identity and icons](docs/identidade/README.md) |

@@ -1316,3 +1316,188 @@ def test_live_start_error_hides_proxy_passwords_with_slash_or_at(monkeypatch, ca
     for text in (shown, log):
         assert "InvalidProxy" in text and "127.0.0.1:9" in text
         assert "Pr0xy" not in text and "S3cret" not in text, text
+
+
+def _make_check_agent(s, probability=0.9):
+    decider = AsyncMock()
+    decider.decide.return_value = [Mock(probability=probability)]
+    return LiveAgent(s, None, None, decider)
+
+
+def _frame(t):
+    return Frame(b"", 1, 1, t)
+
+
+def test_tool_check_initial_without_action_preserves_positive_and_empty_ring():
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s, probability=0.85)
+        s.ring = type(s.ring)()
+        empty = await agent.tool_check("ready?")
+        f0 = s.ring.push(_frame(0.5))
+        ready = await agent.tool_check("ready?")
+        return empty, ready, f0, agent
+
+    empty, ready, f0, agent = asyncio.run(run())
+    assert empty == {"ok": False, "error": "no screen frame"}
+    assert ready == {"ok": True, "answer": "yes", "probability": 0.85}
+    assert agent.metrics.decisions == 1
+    assert agent.decider.decide.await_count == 1
+    assert agent.decider.decide.await_args.kwargs["images"] == [f0]
+
+
+def test_tool_check_waits_past_the_exact_cutoff():
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s, probability=0.92)
+        agent.last_act_t = 2.0
+        s.ring.push(_frame(2.15))  # exact cutoff boundary is not eligible
+
+        task = asyncio.create_task(agent.tool_check("done?"))
+        await asyncio.sleep(0)
+        assert not task.done()
+        fresh = s.ring.push(_frame(2.16))
+        res = await task
+        return res, fresh, agent
+
+    res, fresh, agent = asyncio.run(run())
+    assert res == {"ok": True, "answer": "yes", "probability": 0.92}
+    assert agent.metrics.decisions == 1
+    assert agent.decider.decide.await_args.kwargs["images"] == [fresh]
+
+
+def test_tool_check_timeout_returns_inconclusive_without_evaluation():
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s, probability=0.99)
+        agent.last_act_t = 2.0
+        s.ring.push(_frame(1.0))
+        s.ring.push(_frame(2.15))
+
+        async def expire(predicate, timeout):
+            assert timeout == 1.2
+            assert not predicate(s.ring.newest())
+            return None
+
+        s.ring.wait_for = expire
+        result = await agent.tool_check()
+        assert not result["ok"] and result["error"].startswith("inconclusive")
+        assert "answer" not in result and agent.metrics.decisions == 0
+        agent.decider.decide.assert_not_awaited()
+
+    asyncio.run(run())
+
+
+def test_check_waits_for_ack_and_uses_the_latest_eligible_frame():
+    async def run():
+        s, _ = local_session()
+        entered, release = asyncio.Event(), asyncio.Event()
+        agent = _make_check_agent(s)
+        decider = agent.decider
+        s.clock.now = Mock(return_value=1.0)
+
+        async def dispatch(lines):
+            entered.set()
+            await release.wait()
+            return ["press tab (ok)"]
+
+        s.live_act = AsyncMock(side_effect=dispatch)
+        action = asyncio.create_task(agent.tool_act(["press tab"]))
+        await entered.wait()
+        s.ring.push(_frame(1.8))
+        assert not (await agent.tool_check())["ok"]
+        decider.decide.assert_not_awaited()
+        s.clock.now.return_value = 2.0
+        release.set()
+        assert (await action)["ok"]
+        assert agent.last_act_t == 2.0
+        s.ring.push(_frame(2.3))
+        latest = s.ring.push(_frame(2.6))
+        assert (await agent.tool_check())["answer"] == "yes"
+        assert decider.decide.await_args.kwargs["images"] == [latest]
+        s.live_act.assert_awaited_once()
+
+    asyncio.run(run())
+
+
+def test_check_discards_a_late_answer_after_target_change():
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
+
+        async def decide(questions, images):
+            s.target_app = "other"
+            return [Mock(probability=0.95)]
+
+        agent.decider.decide.side_effect = decide
+        result = await agent.tool_check()
+        assert not result["ok"] and "answer" not in result
+        assert agent.metrics.decisions == 1
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("kind", ["target_app", "capture_mode", "focus", "interrupts", "action"])
+def test_tool_check_inconclusive_on_state_change(kind):
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
+        agent.last_act_t = 2.0
+
+        async def mutate(*args, **kwargs):
+            if kind == "target_app":
+                s.target_app = "other"
+            elif kind == "capture_mode":
+                s.capture_mode = "app"
+            elif kind == "focus":
+                s.state["frontmost_app"] = "editor"
+            elif kind == "action":
+                agent.last_act_t = 2.5
+            else:
+                agent.metrics.interrupts += 1
+            return _frame(2.3)
+
+        s.ring.wait_for = mutate
+        res = await agent.tool_check("ok?")
+        assert res["ok"] is False
+        assert res["error"].startswith("inconclusive")
+        assert agent.decider.decide.await_count == 0
+        assert agent.metrics.decisions == 0
+
+    asyncio.run(run())
+
+
+def test_tool_check_propagates_cancelled_error():
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
+        agent.last_act_t = 2.0
+        s.ring.wait_for = AsyncMock(side_effect=asyncio.CancelledError())
+        with pytest.raises(asyncio.CancelledError):
+            await agent.tool_check("ok?")
+        assert agent.decider.decide.await_count == 0
+        assert agent.metrics.decisions == 0
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_check_rejects_changed_scope_or_missing_ack_after_dispatch(cancel):
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
+        s.live_act = AsyncMock(return_value=["press tab (ok)"])
+        if cancel:
+            s.live_act.side_effect = asyncio.CancelledError()
+            with pytest.raises(asyncio.CancelledError):
+                await agent.tool_act(["press tab"])
+        else:
+            assert (await agent.tool_act(["press tab"]))["ok"]
+            s.target_app = "other"
+        s.ring.push(_frame(s.clock.now() + 1))
+        result = await agent.tool_check()
+        assert not result["ok"] and result["error"].startswith("inconclusive")
+        agent.decider.decide.assert_not_awaited()
+        s.live_act.assert_awaited_once()
+
+    asyncio.run(run())

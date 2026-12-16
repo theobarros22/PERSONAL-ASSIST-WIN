@@ -17,6 +17,13 @@ from freefall.privacy import FrameGuard
 from freefall.server.routines import replay
 
 
+def live_session(**kwargs):
+    return Stub(
+        target_app=None, capture_mode="screen", display=0, state={},
+        turn_busy=lambda: False, guard_tripped=lambda: False, **kwargs,
+    )
+
+
 async def visual_check():
     current = Stub(t=1.0, seq=1)
 
@@ -28,13 +35,19 @@ async def visual_check():
         return [Stub(probability=0.95)]
 
     ring = Stub(newest=lambda: current, wait_for=wait_for)
-    agent = Stub(last_act_t=2.0, s=Stub(ring=ring), decider=Stub(decide=decide), metrics=Stub(decisions=0))
+    agent = LiveAgent(live_session(ring=ring), None, None, Stub(decide=decide))
+    agent.last_act_t = 2.0
     rows = {}
     for seq, t in [(1, 1.0), (2, 2.3)]:
         current = Stub(t=t, seq=seq)
         seen = []
-        verdict = await LiveAgent.tool_check(agent)
-        rows[seq] = {"frame_time": t, "model_received": seen, "answer": verdict.get("answer")}
+        verdict = await agent.tool_check()
+        rows[seq] = {
+            "frame_time": t,
+            "model_received": seen,
+            "answer": verdict.get("answer"),
+            "error": verdict.get("error"),
+        }
     return rows
 
 
@@ -48,9 +61,10 @@ async def batch(size):
         dispatched.extend(lines)
         return [f"{lines[0]} (ok)"]
 
-    session = Stub(live_turn=lambda: nullcontext(True), live_act=record, clock=Stub(now=lambda: 2.0))
-    agent = Stub(act_lock=asyncio.Lock(), s=session, _resolve_line=resolve)
-    result = await LiveAgent.tool_act(agent, ["press tab"] * size)
+    session = live_session(live_turn=lambda: nullcontext(True), live_act=record, clock=Stub(now=lambda: 2.0))
+    agent = LiveAgent(session, None, None, None)
+    agent._resolve_line = resolve
+    result = await agent.tool_act(["press tab"] * size)
     return {"requested": size, "simulated": len(dispatched), "ok": result["ok"]}
 
 
