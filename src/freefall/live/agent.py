@@ -43,7 +43,7 @@ Tools:
   @"target" is a short description of a visible element ("search field", "Search button", "second result"); Freefall locates it. A ref from find (@t1) also works. Never write pixel coordinates.
   To fill a field: click @"the field", then type "text", then press enter if it should submit.
 - find(target): check whether an element exists and where; returns a ref like t1.
-- check(question): yes/no question about the current screen, answered by a fast verifier. Use it to confirm an outcome instead of guessing.
+- check(question): yes/no question about the current screen, answered by a fast verifier. Use it to confirm an outcome instead of guessing. If inconclusive, report uncertainty and do not repeat the action.
 - say(text): show a short message on screen (for things the user must read).
 - draw(lines): draw on the user's screen to show where, never acting, one line per item:
     circle @"target" 30    step 1 @"target" "Type here"    label @"target" "This one"    arrow 40 40 @"target"
@@ -268,6 +268,7 @@ class LiveAgent:
         self.audio_q: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=500)
         self.act_lock = asyncio.Lock()
         self.last_act_t: float | None = None
+        self._last_act_scope: tuple | None = None
         self.agent_text = ""
         self.user_text = ""
         self.closed = False
@@ -584,6 +585,9 @@ class LiveAgent:
                     resolved, err = await self._resolve_line(line.strip())
                     if err:
                         return {"ok": False, "done": done, "error": err}
+                    # A cancelled dispatch has no acknowledgement to verify.
+                    self._last_act_scope = self._check_scope()
+                    self.last_act_t = None
                     out = await self.s.live_act([resolved])
                     status = out[-1] if out else "no result"
                     done.append(status)
@@ -620,17 +624,53 @@ class LiveAgent:
             out = await self.s.live_act(ready)
         return {"ok": not any("denied" in o or "error" in o or "not drawn" in o for o in out), "done": out}
 
+    def _check_scope(self) -> tuple:
+        s = self.s
+        # A background app capture is independent of the foreground window.
+        front = s.state.get("frontmost_app") if s.capture_mode == "screen" else None
+        return s.target_app, s.capture_mode, s.display, front
+
     async def tool_check(self, question: str = "") -> dict:
-        if self.last_act_t is not None:
-            # look at a frame taken after the last action
-            await self.s.ring.wait_for(lambda f: f.t > self.last_act_t + 0.15, timeout=1.2)
+        act_t = self.last_act_t
+        act_scope = self._last_act_scope
+        start_target = self._check_scope()
+        start_interrupts = self.metrics.interrupts
+        inconclusive = {"ok": False, "error": "inconclusive: action or session changed"}
+
+        def invalidated() -> bool:
+            return (
+                self.closed
+                or self.s.turn_busy()
+                or self.s.guard_tripped()
+                or self.act_lock.locked()
+                or self.metrics.interrupts != start_interrupts
+                or self.last_act_t != act_t
+                # Each dispatch takes a new snapshot, even if the clock ties.
+                or self._last_act_scope is not act_scope
+                or self._check_scope() != start_target
+            )
+
+        if invalidated() or (act_scope is not None and (act_t is None or act_scope != start_target)):
+            return inconclusive
+
         frame = self.s.ring.newest()
-        if frame is None:
+        if act_t is not None:
+            cutoff = act_t + 0.15
+            # Prefer the latest eligible frame. wait_for scans oldest first.
+            if frame is None or frame.t <= cutoff:
+                frame = await self.s.ring.wait_for(lambda f: f.t > cutoff, timeout=1.2)
+                if invalidated():
+                    return inconclusive
+                if frame is None or frame.t <= cutoff:
+                    return {"ok": False, "error": "inconclusive: no fresh frame after action"}
+        elif frame is None:
             return {"ok": False, "error": "no screen frame"}
         q = Question(name="check", kind="predicate", instructions=question or "Is the task done?")
         async with asyncio.timeout(8):
             answers = await self.decider.decide([q], images=[frame])
         self.metrics.decisions += 1
+        if invalidated():
+            return inconclusive
         p = answers[0].probability if answers else None
         if p is None:
             return {"ok": False, "error": "no answer"}

@@ -48,7 +48,7 @@ Uma boa primeira contribuição pode ser testar se o leitor permite retomar uma 
 | Para conhecer | Abra |
 | --- | --- |
 | O que já existe e como comprovar | [Contrato de paridade](docs/PARIDADE.pt-BR.md) · [Inventário de 478 casos](docs/CASOS-WINDOWS.md) |
-| A próxima melhoria na verificação de tela | [Visão, voz e rotinas](docs/VISAO-E-ROTINAS.pt-BR.md) · [Missão V1 de verificação visual](docs/VISAO-E-ROTINAS.pt-BR.md#prompt-para-o-agente-executor) |
+| Verificação de tela após a V1 | [Visão, voz e rotinas](docs/VISAO-E-ROTINAS.pt-BR.md) · [Próxima tarefa de captura](docs/VISAO-E-ROTINAS.pt-BR.md#prompt-para-o-agente-executor) |
 | Como testar a leitura | [Roteiro de acessibilidade](docs/superpowers/plans/leitura-inteligente/VALIDACAO.pt-BR.md) · [Missão de validação L1](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.pt-BR.md) |
 | Como trabalhar na base | [Regras do projeto](AGENTS.pt-BR.md) · [Medições do fluxo simulado](BENCHMARKS.pt-BR.md) · [CI em Windows](.github/workflows/ci.yml) |
 | Como usar os símbolos do projeto | [Identidade visual e ícones](docs/identidade/README.pt-BR.md) |
