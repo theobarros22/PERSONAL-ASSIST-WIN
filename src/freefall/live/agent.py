@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import sys
 import time
@@ -112,6 +113,41 @@ REF = re.compile(r'(?:(?<=^)|(?<=[\s(,]))@(?:"([^"]+)"|\'([^\']+)\'|(t\d+)\b)')
 # word right after it: `point "instruction"` is text and stays verbatim.
 REF_VERBS = POINTER | {"point"}
 RAW_TOLERANCE_PX = 16
+
+# check: how long to wait for a frame taken after the last action, and the
+# margin past its acknowledgement before a frame counts as showing it.
+CHECK_WAIT_S = 1.2
+CHECK_SETTLE_S = 0.15
+
+
+def shows_after_act(f: Frame, acted: float) -> bool:
+    """A frame that can confirm an action acknowledged at session time `acted`.
+
+    `f.t` is when the frame reached the session. When the client also said
+    when the pixels were captured (meta `captured`, on its clock, at or
+    before `client_ts`), the frame counts from that earlier moment instead:
+    a frame captured before the action but delivered after it stays
+    ineligible. A cached image resent by the client as a fresh capture
+    cannot be told apart here (see docs/VISAO-E-ROTINAS)."""
+    t = f.t
+    meta = getattr(f, "meta", None) or {}
+    captured, ts = meta.get("captured"), meta.get("client_ts")
+    if (
+        isinstance(captured, (int, float))
+        and not isinstance(captured, bool)
+        and isinstance(ts, (int, float))
+        and not isinstance(ts, bool)
+        and math.isfinite(captured)
+        and math.isfinite(ts)
+        and captured <= ts
+    ):
+        t -= ts - captured
+    return t > acted + CHECK_SETTLE_S
+
+
+def inconclusive(reason: str) -> dict:
+    """check result without a verifier answer: neither yes nor no."""
+    return {"ok": False, "answer": "inconclusive", "error": reason}
 
 
 @dataclass
@@ -621,16 +657,31 @@ class LiveAgent:
         return {"ok": not any("denied" in o or "error" in o or "not drawn" in o for o in out), "done": out}
 
     async def tool_check(self, question: str = "") -> dict:
-        if self.last_act_t is not None:
-            # look at a frame taken after the last action
-            await self.s.ring.wait_for(lambda f: f.t > self.last_act_t + 0.15, timeout=1.2)
-        frame = self.s.ring.newest()
+        acted = self.last_act_t
+        if acted is None:
+            # No earlier action: the current screen is the evidence.
+            frame = self.s.ring.newest()
+        else:
+            # Only a frame taken after the last action can confirm it. When
+            # none arrives in time, answer "inconclusive": no verifier call,
+            # and never fall back to the newest (older) frame (VISAO V1).
+            frame = await self.s.ring.wait_for(lambda f: shows_after_act(f, acted), timeout=CHECK_WAIT_S)
+            if frame is None:
+                return inconclusive("no screen frame taken after the last action yet; check again, do not act again")
+            if self.last_act_t != acted:
+                return inconclusive("another action ran while waiting; check again for that one")
+            newest = self.s.ring.newest()
+            if newest is not None and shows_after_act(newest, acted):
+                frame = newest
         if frame is None:
             return {"ok": False, "error": "no screen frame"}
         q = Question(name="check", kind="predicate", instructions=question or "Is the task done?")
         async with asyncio.timeout(8):
             answers = await self.decider.decide([q], images=[frame])
         self.metrics.decisions += 1
+        if self.last_act_t != acted:
+            # The answer describes the screen before a newer action.
+            return inconclusive("another action ran during the check; check again for that one")
         p = answers[0].probability if answers else None
         if p is None:
             return {"ok": False, "error": "no answer"}
