@@ -4,6 +4,8 @@ A entrega é um aplicativo Windows x64. O critério de conclusão é o uso em um
 
 O [contrato de paridade](PARIDADE.md) define os critérios de substituição e a ordem dos PRs. Consulte também o [inventário de casos](CASOS-WINDOWS.md).
 
+Consulte os [ensaios de visão, voz e rotinas](VISAO-E-ROTINAS.md) para reproduzir as lacunas e escolher o próximo PR.
+
 ## O que a primeira versão preserva
 
 | Área | Onde conferir | Como detectar regressão |
