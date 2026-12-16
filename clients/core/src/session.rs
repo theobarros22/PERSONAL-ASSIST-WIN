@@ -68,6 +68,7 @@ pub struct Client<T: Transport> {
     ids: u64,
     pub session: Option<String>,
     seq: u32,
+    capture_history: CaptureHistory,
     /// `AudioIn` frames sent, its own count (screen frames keep theirs).
     audio_seq: u32,
     frames: VecDeque<(u32, Mapping)>,
@@ -111,6 +112,7 @@ impl<T: Transport> Client<T> {
             ids: 0,
             session: None,
             seq: 0,
+            capture_history: CaptureHistory::default(),
             audio_seq: 0,
             frames: VecDeque::new(),
             guard,
@@ -160,7 +162,7 @@ impl<T: Transport> Client<T> {
             CaptureScope::Private { name, .. } => Some(name.clone()),
             CaptureScope::FullScreen { .. } => None,
         };
-        let mut capabilities = vec![CAPABILITIES[0].to_string()];
+        let mut capabilities = vec![CAPABILITIES[0].to_string(), CAPABILITIES[3].to_string()];
         if target_app.is_some() {
             capabilities.push(CAPABILITIES[1].to_string()); // element tables need a bound target
         }
@@ -250,7 +252,11 @@ impl<T: Transport> Client<T> {
                 .push(format!("capture stopped: {}", self.guard.tripped().unwrap_or("guard")));
             return Ok(false);
         }
-        self.seq += 1;
+        let Some(generation) = self.capture_history.record(frame.reused) else {
+            // Do not publish a cached buffer before a first complete capture.
+            return Ok(false);
+        };
+        self.seq = self.seq.checked_add(1).ok_or("frame sequence overflow")?;
         let seq = self.seq;
         let size = [frame.width, frame.height];
         self.t
@@ -265,7 +271,9 @@ impl<T: Transport> Client<T> {
             changed_rect: None,
             region: private.then_some(plan.region),
             windows: plan.windows,
-            captured: Some(captured),
+            captured: (!frame.reused).then_some(captured),
+            generation: Some(generation),
+            reused: Some(frame.reused),
         };
         self.send(ev::FRAME_META, &meta)?;
         self.frames.push_back((
@@ -897,4 +905,47 @@ fn frame_rect(m: &Mapping, r: [i64; 4]) -> draw::Rect {
         r[2] as f64 * sx,
         r[3] as f64 * sy,
     ]
+}
+
+#[derive(Debug, Default)]
+struct CaptureHistory {
+    generation: u32,
+}
+
+impl CaptureHistory {
+    fn record(&mut self, reused: bool) -> Option<u32> {
+        if reused {
+            return (self.generation > 0).then_some(self.generation);
+        }
+        let next = self.generation.checked_add(1)?;
+        self.generation = next;
+        Some(next)
+    }
+}
+
+#[cfg(test)]
+mod capture_history_tests {
+    use super::CaptureHistory;
+
+    #[test]
+    fn cached_before_initial_read_returns_none() {
+        let mut h = CaptureHistory::default();
+        assert_eq!(h.record(true), None);
+    }
+
+    #[test]
+    fn fresh_increments_and_cached_or_composite_keeps_generation() {
+        let mut h = CaptureHistory::default();
+        assert_eq!(h.record(false), Some(1));
+        assert_eq!(h.record(false), Some(2));
+        assert_eq!(h.record(true), Some(2));
+        assert_eq!(h.record(true), Some(2));
+    }
+
+    #[test]
+    fn overflow_fails_closed() {
+        let mut h = CaptureHistory { generation: u32::MAX };
+        assert_eq!(h.record(false), None);
+        assert_eq!(h.record(true), Some(u32::MAX));
+    }
 }

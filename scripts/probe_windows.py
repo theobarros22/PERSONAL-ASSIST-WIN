@@ -25,7 +25,7 @@ def live_session(**kwargs):
 
 
 async def visual_check():
-    current = Stub(t=1.0, seq=1)
+    current = Stub(t=1.0, seq=1, meta={})
 
     async def wait_for(predicate, timeout):
         return current if predicate(current) else None
@@ -39,7 +39,7 @@ async def visual_check():
     agent.last_act_t = 2.0
     rows = {}
     for seq, t in [(1, 1.0), (2, 2.3)]:
-        current = Stub(t=t, seq=seq)
+        current = Stub(t=t, seq=seq, meta={})
         seen = []
         verdict = await agent.tool_check()
         rows[seq] = {

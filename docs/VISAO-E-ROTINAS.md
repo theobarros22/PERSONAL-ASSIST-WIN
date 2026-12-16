@@ -6,7 +6,7 @@ Baseline observed on 16/12/2026 · `2112113` · [Parity contract](PARIDADE.md) �
 
 **V1 implemented in Live.** After an action, [check](../src/freefall/live/agent.py#L633) needs an image received more than 150 ms after the command returns. If none qualifies within the 1.2 s wait, it reports an inconclusive result without calling the verifier or repeating the action. In the offline probe, expect `check.1.model_received = []` and no answer for 1.0 s, then `check.2.model_received = [2]` and `yes` for 2.3 s. The table records the original baseline.
 
-**Limit and next PR.** [The server](../src/freefall/server/session.py#L518) timestamps receipt. A cached JPEG resent later may look fresh. Track capture generation and reuse explicitly in the Windows client and protocol. Test both a replay with a new sequence and a genuine capture of an unchanged screen. The current scope comparison can miss a switch away and back between observations. Keep this separate from the V2 window guard tests.
+**Frame origin.** With `capture.origin`, the client sends `generation` and `reused` alongside the sequence. A fresh read may have identical pixels. If any window in a composite comes from cache, the generation stays the same and the image cannot confirm an action. The engine waits for matching metadata before releasing pixels and discounts known capture-to-send time. Older clients remain compatible without proof of origin. OS buffering, transport delays and switching away and back between observations remain limitations.
 
 The measurements are local and synthetic. The probe does not capture the desktop, contact providers or inject input.
 
@@ -73,4 +73,4 @@ Each row is an independent PR or a short series. V1 is complete within the limit
 
 ## Prompt for the executor agent
 
-> V1 is implemented. Check AGENTS.md, README.md and docs/PARIDADE.md. Branch from the latest main. Prepare a separate Windows PR for capture provenance in P03/P09. Trace the cache path in capture.rs, the wire metadata and receipt in session.py. Preserve older clients and document what can be verified about their frames. Test replay with a new sequence, static recapture, capture failure and target changes offline. Keep the V1 regression tests green. Record results and limits in the PR. Leave the reader, tray, credentials and V2 window guard unchanged. Do not merge without approval.
+> Implement V2 in the window guard in a separate PR. Test losing and restoring the window, different resolutions and timeout. Preserve V1, tray and reader.

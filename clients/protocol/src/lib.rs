@@ -101,7 +101,7 @@ pub const BRAIN_TO_CLIENT: [&str; 15] = [
 /// Capabilities this skeleton implements. `live` and `voice.out` come later;
 /// `draw` is sent only by a client with a drawing layer (an overlay), and
 /// `draw.visible` not yet (the Windows overlay also holds the status pill).
-pub const CAPABILITIES: [&str; 3] = ["ax.query", "ax.elements", "draw"];
+pub const CAPABILITIES: [&str; 4] = ["ax.query", "ax.elements", "draw", "capture.origin"];
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[serde(rename_all = "kebab-case")]
@@ -221,6 +221,10 @@ pub struct FrameMeta {
     /// showing it, even when the frame arrives before the acknowledgement.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub captured: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generation: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reused: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]

@@ -9,6 +9,8 @@ use crate::protocol::{AxElement, DisplayInfo, Mode};
 #[derive(Debug, Clone)]
 pub struct Frame {
     pub jpeg: Vec<u8>,
+    /// At least one component was read from the previous capture buffer.
+    pub reused: bool,
     pub width: u32,
     pub height: u32,
     /// The process the pixels came from: Some(binding) for a Private-mode

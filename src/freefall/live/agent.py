@@ -656,12 +656,21 @@ class LiveAgent:
         frame = self.s.ring.newest()
         if act_t is not None:
             cutoff = act_t + 0.15
+
+            def eligible(f):
+                if f.meta.get("reused"):
+                    return False
+                # The server validates captured <= client_ts on the same clock.
+                # Subtract capture-to-send latency from the receipt time.
+                age = f.meta["client_ts"] - f.meta["captured"] if "captured" in f.meta and "client_ts" in f.meta else 0
+                return f.t - age > cutoff
+
             # Prefer the latest eligible frame. wait_for scans oldest first.
-            if frame is None or frame.t <= cutoff:
-                frame = await self.s.ring.wait_for(lambda f: f.t > cutoff, timeout=1.2)
+            if frame is None or not eligible(frame):
+                frame = await self.s.ring.wait_for(eligible, timeout=1.2)
                 if invalidated():
                     return inconclusive
-                if frame is None or frame.t <= cutoff:
+                if frame is None or not eligible(frame):
                     return {"ok": False, "error": "inconclusive: no fresh frame after action"}
         elif frame is None:
             return {"ok": False, "error": "no screen frame"}

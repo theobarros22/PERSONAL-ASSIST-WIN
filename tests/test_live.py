@@ -1501,3 +1501,87 @@ def test_check_rejects_changed_scope_or_missing_ack_after_dispatch(cancel):
         s.live_act.assert_awaited_once()
 
     asyncio.run(run())
+
+
+def test_capture_origin_pairs_metadata_and_rejects_cache_after_action():
+    from freefall.capture.ring import shows_after
+    from freefall.server.session import HEADER
+
+    async def run():
+        s, _ = local_session()
+        s.capabilities.add("capture.origin")
+        agent = _make_check_agent(s)
+        pixels = jpeg()
+        s.clock = Mock()
+
+        def send(seq):
+            s.clock.now.return_value = float(seq)
+            s.media(HEADER.pack(1, float(seq), seq) + pixels)
+
+        async def meta(seq, **fields):
+            await s.receive(json.dumps({"type": "media.frame.meta", "data": {"seq": seq, **fields}}))
+
+        send(2)
+        assert s.ring.seq == 1
+        await meta(2, generation=1, reused=False, captured=2)
+        assert s.ring.seq == 2
+        agent.last_act_t = 2.5
+        send(3)
+        await meta(2, generation=2, reused=False)
+        assert s.ring.seq == 2
+        await meta(3, generation=1, reused=True, captured=3)
+        cached = s.ring.newest()
+        assert cached.seq == 3 and not cached.changed and "captured" not in cached.meta
+        assert not shows_after(cached, 2.5, None) and not shows_after(cached, 2.5, 2.5)
+        with pytest.MonkeyPatch.context() as patch:
+            async def timeout(predicate, timeout):
+                assert not predicate(cached)
+                return None
+
+            patch.setattr(s.ring, "wait_for", timeout)
+            assert "inconclusive" in (await agent.tool_check())["error"]
+            agent.decider.decide.assert_not_awaited()
+
+        send(4)
+        await meta(4, generation=2, reused=False, captured=4)
+        assert not s.ring.newest().changed  # identical JPEG from a real read
+        assert (await agent.tool_check())["answer"] == "yes"
+        agent.decider.decide.assert_awaited_once()
+        assert agent.decider.decide.await_args.kwargs["images"][0].seq == 4
+
+    asyncio.run(run())
+
+
+def test_capture_origin_missing_malformed_or_replayed_metadata_never_publishes():
+    from freefall.server.session import HEADER
+
+    async def run():
+        s, _ = local_session()
+        s.capabilities.add("capture.origin")
+        pixels = jpeg()
+        for seq, fields in enumerate([
+            (1, False), None, (1, False), (True, False), (2, 0),
+            (3, True), (0, False), (2**32, False), (2, None),
+        ], start=2):
+            s.media(HEADER.pack(1, float(seq), seq) + pixels)
+            if fields is not None:
+                data = dict(seq=seq, generation=fields[0], reused=fields[1])
+                await s.receive(json.dumps({"type": "media.frame.meta", "data": data}))
+            assert s.ring.seq == 2
+
+    asyncio.run(run())
+
+
+def test_check_discounts_capture_to_send_delay():
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
+        agent.last_act_t = 2.0
+        delayed = _frame(3.0)
+        delayed.meta.update(captured=11.0, client_ts=12.5)
+        s.ring.push(delayed)
+        s.ring.wait_for = AsyncMock(return_value=None)
+        assert "inconclusive" in (await agent.tool_check())["error"]
+        agent.decider.decide.assert_not_awaited()
+
+    asyncio.run(run())
