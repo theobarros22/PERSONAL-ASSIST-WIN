@@ -64,11 +64,13 @@ The [Rust client](clients/windows/README.md) handles the system tray, microphone
 <details>
 <summary><strong>Explore visual deep dives: Private Mode · Prompt-Injection Defense · Offline Reader · Contributor Tracks</strong></summary>
 
+> **Slide headlines are summaries, not guarantees.** Private Mode captures only the windows of the app you chose, and that image still goes to the model provider you configured. The safety gate asks before risky actions and checks again that the same element has focus after you approve. It cannot make that check when there is no target app, when focus is in a password field, or when Windows reports no focus. Read each card before you approve.
+
 <p align="center">
-  <img src="docs/identidade/x-thread/slide-01-private-mode-en.jpg" alt="Private Mode: 1 Window, Zero Leaks" width="100%">
+  <img src="docs/identidade/x-thread/slide-01-private-mode-en.jpg" alt="Private Mode: capture only the windows of the app you chose" width="100%">
 </p>
 <p align="center">
-  <img src="docs/identidade/x-thread/slide-02-prompt-injection-en.jpg" alt="Malicious Pages Can't Click For You — Prompt Injection Defense & Human Consent" width="100%">
+  <img src="docs/identidade/x-thread/slide-02-prompt-injection-en.jpg" alt="Risky actions wait for your approval: prompt-injection gate and human consent" width="100%">
 </p>
 <p align="center">
   <img src="docs/identidade/x-thread/slide-03-offline-reader-en.jpg" alt="Study & Listen Without the Cloud — Intelligent Reader Offline" width="100%">

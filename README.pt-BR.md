@@ -64,11 +64,13 @@ O [cliente Windows em Rust](clients/windows/README.pt-BR.md) cuida da bandeja, d
 <details>
 <summary><strong>Explorar guias visuais detalhados: Modo Privado · Defesa contra Prompt Injection · Leitor Offline · Trilhas para Colaboradores</strong></summary>
 
+> **Os títulos dos slides são resumos, não garantias.** O Modo Privado captura só as janelas do aplicativo que você escolheu, e essa imagem ainda vai para o provedor de modelo configurado. A trava de segurança pergunta antes de ações de risco e confere de novo, depois da sua aprovação, se o foco continua no mesmo elemento. Ela não consegue fazer essa conferência quando não há aplicativo-alvo, quando o foco está em um campo de senha ou quando o Windows não informa o foco. Leia cada cartão antes de aprovar.
+
 <p align="center">
-  <img src="docs/identidade/x-thread/slide-01-private-mode-pt-br.jpg" alt="Modo Privado: 1 Janela, Zero Vazamento" width="100%">
+  <img src="docs/identidade/x-thread/slide-01-private-mode-pt-br.jpg" alt="Modo Privado: captura só as janelas do aplicativo que você escolheu" width="100%">
 </p>
 <p align="center">
-  <img src="docs/identidade/x-thread/slide-02-prompt-injection-pt-br.jpg" alt="Páginas Maliciosas Não Clicam Por Você — Defesa contra Prompt Injection e Permissão Humana" width="100%">
+  <img src="docs/identidade/x-thread/slide-02-prompt-injection-pt-br.jpg" alt="Ações de risco esperam a sua aprovação: trava contra prompt injection e permissão humana" width="100%">
 </p>
 <p align="center">
   <img src="docs/identidade/x-thread/slide-03-offline-reader-pt-br.jpg" alt="Estude e Ouça Sem Depender da Nuvem — Leitor Inteligente Offline" width="100%">
