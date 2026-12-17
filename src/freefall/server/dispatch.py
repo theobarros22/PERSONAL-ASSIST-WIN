@@ -24,6 +24,9 @@ from ..tasks.routines import Recording
 
 def _target_matches(session, cmd):
     """A recycled #N or table ID alone cannot identify the approved recipient."""
+    if cmd.args.get("pixel_approved") and "pixel_target" in cmd.args:
+        a = cmd.args
+        return Brain.hit_in(session.elements.latest, a["x"], a["y"]) == a["pixel_target"]
     if cmd.verb not in ELEMENT_REF_VERBS:
         return True
     latest = session.elements.latest
@@ -75,7 +78,12 @@ def stale(cmd, frame, latest, now):
     if cmd.verb in READS_ITS_FRAME:
         return False  # posts no input; its zoom comes from the turn's own frame (public #938)
     point = target(cmd, frame)
-    if not point or latest is frame or now - frame.t <= 1.5:
+    if not point or latest is frame:
+        return False
+    if latest is None:
+        return True
+    # A fast reply does not authorize a different target.
+    if not cmd.args.get("pixel_approved") and now - frame.t <= 1.5:
         return False
     if (frame.width, frame.height, frame.meta.get("display")) != (
         latest.width,
@@ -164,7 +172,20 @@ class WireGate(SafetyGate):
             if verdict.reason.startswith("target is ")
             else (verdict.reason if verdict.reason.startswith("the focused element") else "")
         )
+        # The score can demand confirmation before the target floor supplies a
+        # reason. Show the quoted, bounded dialog only on the card.
+        pixel = cmd.args.get("pixel_target")
+        # Typing can move focus away from its initial field mid-command.
+        if pixel or cmd.verb == "el_press":
+            target = self._describe(cmd, target, [pixel] if pixel else [])
+        if hint := cmd.args.get("live_hint"):
+            resolved = self._describe(cmd, "", [hint])
+            target = f"{target}, Live resolved {resolved}" if pixel else resolved
         what = f"{cmd.raw} ({target})" if target else describe_command(cmd)
+        if verdict.reason.startswith("sends:"):
+            what += " (this shortcut often sends a message)"
+        elif verdict.reason.startswith("deletes:"):
+            what += " (this shortcut often deletes the selection)"
         approved = await s.request(
             key,
             "confirm.request",
@@ -175,7 +196,11 @@ class WireGate(SafetyGate):
             countdown_s=60,
         )
         await s.label("Working")
-        return approved is True and _target_matches(s, cmd)
+        if approved is not True:
+            return False
+        if cmd.verb in COORD_VERBS:
+            cmd.args["pixel_approved"] = True
+        return _target_matches(s, cmd)
 
     async def finalize(self, cmd, v):
         v = self.ordered_verdict(cmd, v)
@@ -263,8 +288,6 @@ class WireSink(Executor):
                 s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
             return res
         s.validate_mode(s.mode)
-        if stale(cmd, frame, s.ring.newest(), s.clock.now()):
-            return ExecResult(cmd, error="stale_target")
         if cmd.verb == "inspect":
             await s.emit("ink.draw", shape="rect", params=cmd.args, color="#4285ff", ttl_ms=1200)
         item = dict(
@@ -298,7 +321,7 @@ class WireSink(Executor):
             # A stop or interrupt landed while the label went out: post nothing.
             return ExecResult(cmd, error=STOPPED_BEFORE_SEND)
         # The table may have changed during the last await, even after approval.
-        if not _target_matches(s, cmd):
+        if not _target_matches(s, cmd) or stale(cmd, frame, s.ring.newest(), s.clock.now()):
             return ExecResult(cmd, error="stale_target")
         s.sent_cmd_id = s.cmd_id
         reply = await s.request(s.cmd_id, "computer.commands", 30, cmds=[item])
@@ -387,6 +410,7 @@ class SessionBrain(Brain):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._live_refs = None
         if isinstance(self.executor, WireSink):
             self.executor.stopping = self._stopping
 
@@ -555,6 +579,28 @@ class SessionBrain(Brain):
         await self.report_updates()
         return result
 
+    def _plan(self, cmd):
+        plan = super()._plan(cmd)
+        a = cmd.args
+        if cmd.verb in ("click", "double") and "x" in a:
+            targets = plan["targets"]
+            if targets:
+                a["pixel_target"] = targets[0]
+            # Live resolves labels to coordinates. A missing or partial table
+            # must not erase a risky resolved label. This can only add risk.
+            if self._live_refs and not self.gate.floor(cmd, targets=targets):
+                from ..live.agent import RAW_TOLERANCE_PX
+
+                for ref in reversed(self._live_refs.values()):
+                    if abs(ref.x - a["x"]) > RAW_TOLERANCE_PX or abs(ref.y - a["y"]) > RAW_TOLERANCE_PX:
+                        continue
+                    hint = {"title": _clean_text(ref.label)}
+                    if self.gate.floor(cmd, targets=[hint]):
+                        targets.append(hint)
+                        a["live_hint"] = hint
+                        break
+        return plan
+
     async def raw(self, lines):
         frame = self.ring.newest()
         if not frame or not lines:
@@ -564,6 +610,9 @@ class SessionBrain(Brain):
         if any(not isinstance(c, Command) or "\n" in line or "\r" in line for c, line in zip(commands, lines)):
             raise ValueError("invalid command batch")
         self.task = "Direct commands"
+        self.table = table
+        live = self.executor.s.live
+        self._live_refs = live.refs if live is not None else None
         with self.acting():
             try:
                 for i, cmd in enumerate(commands, 1):
