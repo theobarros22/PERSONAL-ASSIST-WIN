@@ -175,7 +175,9 @@ class WireGate(SafetyGate):
         # The score can demand confirmation before the target floor supplies a
         # reason. Show the quoted, bounded dialog only on the card.
         pixel = cmd.args.get("pixel_target")
-        target = self._describe(cmd, target, [pixel] if pixel else [])
+        # Typing can move focus away from its initial field mid-command.
+        if pixel or cmd.verb == "el_press":
+            target = self._describe(cmd, target, [pixel] if pixel else [])
         if hint := cmd.args.get("live_hint"):
             resolved = self._describe(cmd, "", [hint])
             target = f"{target}, Live resolved {resolved}" if pixel else resolved
