@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 """Typed configuration from TOML + environment + CLI overrides.
 
 Lookup order (later wins): defaults, ~/.config/freefall/config.toml,
@@ -355,6 +358,22 @@ class Config:
         return {f.name: getattr(self, f.name) for f in fields(self)}
 
 
+def _checked_float(key: str, value: Any, *, env: str = "") -> float:
+    """Validate each source before the value can affect the confirmation gate."""
+    name = env or f"config {key!r}"
+    if not env and (isinstance(value, bool) or not isinstance(value, (int, float))):
+        raise ConfigError(f"{name} must be a number")
+    try:
+        number = float(value)
+    except (ValueError, OverflowError):
+        raise ConfigError(f"{name} must be a number") from None
+    if not math.isfinite(number):
+        raise ConfigError(f"{name} must be a finite number")
+    if key == "risk_threshold" and not 0.0 <= number <= 1.0:
+        raise ConfigError(f"{name} must be between 0 and 1 inclusive")
+    return number
+
+
 def _checked(key: str, current: Any, value: Any) -> Any:
     """Validate one TOML value against the field it sets.
 
@@ -369,9 +388,7 @@ def _checked(key: str, current: Any, value: Any) -> Any:
     elif isinstance(current, int):
         expected, ok = "an integer", isinstance(value, int) and not isinstance(value, bool)
     elif isinstance(current, float):
-        expected, ok = "a number", isinstance(value, (int, float)) and not isinstance(value, bool)
-        if ok:
-            value = float(value)
+        return _checked_float(key, value)
     elif isinstance(current, str):
         expected, ok = "a string", isinstance(value, str)
     elif isinstance(current, list):
@@ -427,7 +444,7 @@ def _apply(cfg: Config, data: dict[str, Any]) -> None:
             setattr(cfg, key, _checked(key, getattr(cfg, key), value))
 
 
-def _coerce(current: Any, raw: str, env: str = "") -> Any:
+def _coerce(key: str, current: Any, raw: str, env: str) -> Any:
     if isinstance(current, bool):
         return raw.lower() in {"1", "true", "yes", "on"}
     if isinstance(current, int):
@@ -437,15 +454,7 @@ def _coerce(current: Any, raw: str, env: str = "") -> Any:
             name = env or "value"
             raise ConfigError(f"{name} must be an integer, got {raw!r}") from None
     if isinstance(current, float):
-        try:
-            value = float(raw)
-        except ValueError:
-            name = env or "value"
-            raise ConfigError(f"{name} must be a number, got {raw!r}") from None
-        if not math.isfinite(value):
-            name = env or "value"
-            raise ConfigError(f"{name} must be a finite number, got {raw!r}")
-        return value
+        return _checked_float(key, raw, env=env)
     if isinstance(current, list):
         return [p for p in raw.split(",") if p]
     return raw
@@ -503,10 +512,10 @@ def load_config(path: str | Path | None = None, overrides: dict[str, Any] | None
         env = f"FREEFALL_{f.name.upper()}"
         raw = os.environ.get(env)
         if raw is not None and not isinstance(getattr(cfg, f.name), dict):
-            setattr(cfg, f.name, _coerce(getattr(cfg, f.name), raw, env))
+            setattr(cfg, f.name, _coerce(f.name, getattr(cfg, f.name), raw, env))
     for env, name in FREEFALL_ENVS.items():
         if os.environ.get(env):
-            setattr(cfg, name, _coerce(getattr(cfg, name), os.environ[env], env))
+            setattr(cfg, name, _coerce(name, getattr(cfg, name), os.environ[env], env))
     if overrides:
         _apply(cfg, {k: v for k, v in overrides.items() if v is not None})
     explicit_runs |= os.environ.get("FREEFALL_RUNS_DIR") is not None
