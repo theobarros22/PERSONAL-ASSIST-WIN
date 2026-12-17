@@ -10,10 +10,11 @@ from ctypes import wintypes
 from pathlib import Path
 
 import pywintypes
-import win32api
 import win32con
 import win32file
 import win32security
+
+from ..windows_acl import owner_only_security_attributes
 
 
 def process_created() -> int:
@@ -26,36 +27,7 @@ def process_created() -> int:
 
 
 def _build_owner_only_security_attributes() -> pywintypes.SECURITY_ATTRIBUTES:
-    token = win32security.OpenProcessToken(
-        win32api.GetCurrentProcess(),
-        win32security.TOKEN_QUERY,
-    )
-    try:
-        owner_sid = win32security.GetTokenInformation(
-            token, win32security.TokenUser
-        )[0]
-    finally:
-        token.Close()
-
-    dacl = win32security.ACL()
-    dacl.AddAccessAllowedAce(
-        win32security.ACL_REVISION,
-        win32file.FILE_ALL_ACCESS,
-        owner_sid,
-    )
-
-    sd = win32security.SECURITY_DESCRIPTOR()
-    sd.SetSecurityDescriptorOwner(owner_sid, False)
-    sd.SetSecurityDescriptorDacl(1, dacl, 0)
-    sd.SetSecurityDescriptorControl(
-        win32security.SE_DACL_PROTECTED,
-        win32security.SE_DACL_PROTECTED,
-    )
-
-    sa = pywintypes.SECURITY_ATTRIBUTES()
-    sa.SECURITY_DESCRIPTOR = sd
-    sa.bInheritHandle = False
-    return sa
+    return owner_only_security_attributes()
 
 
 def publish_private(path: Path, data: str) -> None:

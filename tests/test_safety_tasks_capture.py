@@ -1,4 +1,5 @@
 import asyncio
+import sys
 import time
 
 import pytest
@@ -592,9 +593,12 @@ def test_run_logs_are_owner_only(tmp_path):
     t = Telemetry(tmp_path / "runs", SessionClock())
     t.event("x", text="typed secret")
     t.close()
-    assert (tmp_path / "runs").stat().st_mode & 0o777 == 0o700
-    assert t.path.stat().st_mode & 0o777 == 0o600
-    assert read_run(t.path)[0]["text"] == "typed secret"
+    if sys.platform != "win32":  # Windows: ACLs, see test_private_runs.py
+        assert (tmp_path / "runs").stat().st_mode & 0o777 == 0o700
+        assert t.path.stat().st_mode & 0o777 == 0o600
+    # Typed text is never stored in the session log (M3).
+    assert read_run(t.path)[0]["text"] == "[redacted]"
+    assert "typed secret" not in t.path.read_text(encoding="utf-8")
 
 
 def test_fit_and_downscale():

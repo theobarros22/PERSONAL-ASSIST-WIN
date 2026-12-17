@@ -39,7 +39,7 @@ The current reader works with **pasted text**. Automatic extraction from web pag
 
 The [Rust client](clients/windows/README.md) handles the system tray, microphone, capture and permission prompts. It communicates with the Python engine on the same PC through a [local session](protocol/README.md). The engine interprets requests and returns guidance or actions to the client.
 
-**Privacy.** Depending on the mode and provider, audio, text or screen images may leave your PC. Check the provider and which windows are visible before using the assistant. To listen to a passage without using this pipeline, open the standalone reader.
+**Privacy.** Depending on the mode and provider, audio, text or screen images may leave your PC. Check the provider and which windows are visible before using the assistant. To listen to a passage without using this pipeline, open the standalone reader. Local session logs are off by default and redacted when on; see [local session logs](docs/REGISTROS-LOCAIS.md).
 
 ## Help shape the project
 

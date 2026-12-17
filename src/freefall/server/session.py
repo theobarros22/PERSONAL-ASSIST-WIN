@@ -324,9 +324,9 @@ class Session:
         self.request_pointer = None  # {x, y} global points sent with the current request
         self.telemetry = None  # also set by the bench for planner runs
         if getattr(cfg, "log_sessions", False):
-            from ..telemetry import Telemetry
+            from ..telemetry import session_telemetry
 
-            self.telemetry = Telemetry(cfg.runs_dir, self.clock, session_id=self.id)
+            self.telemetry = session_telemetry(cfg, self.clock, session_id=self.id, enabled=True)
 
     async def emit(self, kind, **data):
         if self.ws is not None:
@@ -1222,7 +1222,7 @@ class Session:
             for timing in timings:
                 safe = replace(timing, command=kind, extra={}, headers_t=None, line_start_t=None)
                 self.telemetry.event("timing", **safe.to_dict())
-            self.telemetry.event("run_done", status=status, summary=kind, turns=0, commands=len(timings))
+            self.telemetry.event("run_done", status=status, kind=kind, turns=0, commands=len(timings))
         except OSError:
             log("Could not record instant command timings")
 
