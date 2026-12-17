@@ -24,7 +24,7 @@ def backend(monkeypatch):
 
     monkeypatch.setattr("freefall.act.windows.time", SimpleNamespace(sleep=lambda _s: None))
     instance = WindowsBackend.__new__(WindowsBackend)
-    instance._user32 = SimpleNamespace(MapVirtualKeyW=lambda vk, mode: 30)
+    instance._user32 = SimpleNamespace(MapVirtualKeyW=lambda vk, mode: 30, WindowFromPoint=lambda point: 7)
     instance._virtual_screen = lambda: (0, 0, 1920, 1080)
     sent: list = []
     instance._dispatch = sent.append
@@ -98,12 +98,12 @@ def test_scroll_directions_and_wheel_units(backend):
     from freefall.act.events import OSEvent
 
     b, sent = backend
-    b.post(OSEvent("scroll", 10, 20, px_dx=80, px_dy=120))  # down and right
+    b.post(OSEvent("scroll", 10, 20, px_dx=120, px_dy=120))  # down and right
     inputs = sent[-1]
     assert inputs[0].mi.dwFlags & W.MOUSEEVENTF_MOVE
     wheels = [i for i in inputs if i.mi.dwFlags in {W.MOUSEEVENTF_WHEEL, W.MOUSEEVENTF_HWHEEL}]
     assert [i.mi.dwFlags for i in wheels] == [W.MOUSEEVENTF_WHEEL, W.MOUSEEVENTF_HWHEEL]
-    # 120 px = one notch down; 80 px rounds to one notch right. One notch is
+    # 120 px = one notch down; 120 px makes one notch right. One notch is
     # 120 px, as in the Windows client.
     assert signed32(wheels[0].mi.mouseData) == -120
     assert signed32(wheels[1].mi.mouseData) == 120
@@ -112,12 +112,12 @@ def test_scroll_directions_and_wheel_units(backend):
 def test_wheel_notches_match_the_windows_client():
     from freefall.act.windows import wheel_notches
 
-    # the cases of plan::scroll_notches: nearest 120 px notch, at least one
-    assert [wheel_notches(n) for n in (0, 360, -120, 1, -2, 179, 180, -180)] == [0, 3, -1, 1, -1, 1, 2, -2]
+    # the cases of plan::scroll_notches: only complete 120 px notches
+    assert [wheel_notches(n) for n in (0, 360, -120, 1, -2, 179, 180, -180)] == [0, 3, -1, 0, 0, 1, 1, -1]
 
 
-@pytest.mark.parametrize(("px", "data"), [(180, -240), (420, -480), (-180, 240), (360, -360), (3, -120)])
-def test_scroll_command_is_rounded_once_from_pixels(backend, px, data):
+@pytest.mark.parametrize(("px", "data"), [(180, -120), (420, -360), (-180, 120), (360, -360), (3, 0)])
+def test_scroll_command_emits_only_whole_notches(backend, px, data):
     from freefall.act.events import HeldState, plan_events
     from freefall.commands import parse_line
 
@@ -126,6 +126,64 @@ def test_scroll_command_is_rounded_once_from_pixels(backend, px, data):
     for e in plan_events(parse_line(f"scroll 10 10 0 {px}"), mapping, HeldState()):
         b.post(e)
     assert signed32(sent[-1][-1].mi.mouseData) == data
+
+
+def test_scroll_accumulates_across_planned_moves(backend):
+    from freefall.act import windows as W
+    from freefall.act.events import HeldState, plan_events
+    from freefall.commands import parse_line
+
+    b, sent = backend
+    mapping = SimpleNamespace(to_global=lambda x, y: (-10.5, 20.5))
+    for step in range(40):
+        for e in plan_events(parse_line("scroll 10 10 0 3"), mapping, HeldState()):
+            b.post(e)
+        wheel = [signed32(i.mi.mouseData) for batch in sent for i in batch if i.mi.dwFlags == W.MOUSEEVENTF_WHEEL]
+        assert wheel == ([-120] if step == 39 else [])
+
+
+def test_scroll_cancels_and_resets_on_window_change_or_failure(backend):
+    from freefall.act.events import OSEvent
+
+    b, sent = backend
+
+    def scroll(dx, dy):
+        b.post(OSEvent("scroll", 10, 20, px_dx=dx, px_dy=dy))
+        return [signed32(i.mi.mouseData) for i in sent[-1] if i.mi.mouseData]
+
+    assert scroll(80, -60) == []
+    assert scroll(50, 30) == [120]
+    assert scroll(0, -90) == [120]
+    b._user32.WindowFromPoint = lambda point: 8
+    assert scroll(110, 0) == []
+    with pytest.raises(ValueError):
+        scroll(0, 2**63)
+    assert scroll(10, 0) == []
+    assert scroll(110, 0) == [120]
+
+
+def test_fraction_does_not_cross_backends_points_or_dispatch_errors(backend):
+    from freefall.act.events import OSEvent
+    from freefall.act.windows import WindowsBackend
+
+    b, sent = backend
+    other = WindowsBackend.__new__(WindowsBackend)
+    other._user32, other._virtual_screen, other._dispatch = b._user32, b._virtual_screen, sent.append
+    small = OSEvent("scroll", 10, 20, px_dy=60)
+    b.post(small)
+    other.post(small)
+    b.post(OSEvent("scroll", 11, 20, px_dy=60))
+    b.post(small)
+
+    def fail(inputs):
+        raise OSError("simulated send failure")
+
+    b._dispatch = fail
+    with pytest.raises(OSError):
+        b.post(small)
+    b._dispatch = sent.append
+    b.post(small)
+    assert not any(i.mi.mouseData for batch in sent for i in batch)
 
 
 def test_key_events_use_virtual_keys_scan_codes_and_tags(backend):

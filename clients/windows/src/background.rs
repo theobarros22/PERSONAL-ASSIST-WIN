@@ -228,7 +228,7 @@ mod tests {
     fn wheel_deltas_match_drive_mode() {
         let ev = [
             PlannedEvent::MouseMove { x: 1.0, y: 2.0 },
-            PlannedEvent::Scroll { dx: 1, dy: -2 },
+            PlannedEvent::Scroll { dx: 120, dy: -120 },
         ];
         assert_eq!(
             messages(&ev).unwrap(),

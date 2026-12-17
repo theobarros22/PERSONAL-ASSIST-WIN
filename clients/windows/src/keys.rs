@@ -710,9 +710,9 @@ mod tests {
         );
         let r = records(&ev(PlannedEvent::Unicode { text: "é😀".into() }), screen).unwrap();
         assert_eq!(r.len(), 6, "one BMP unit plus a surrogate pair, down and up each");
-        // Screenshot pixels: up 2 px and right 1 px is one notch each way;
+        // Screenshot pixels: up 120 px and right 120 px is one notch each way;
         // Windows scrolls up and right for positive values.
-        let r = records(&ev(PlannedEvent::Scroll { dx: 1, dy: -2 }), screen).unwrap();
+        let r = records(&ev(PlannedEvent::Scroll { dx: 120, dy: -120 }), screen).unwrap();
         assert_eq!(
             r,
             vec![

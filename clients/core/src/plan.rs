@@ -86,16 +86,9 @@ impl fmt::Display for PlannedEvent {
 /// app turns it into lines of 40 px the same way.
 pub const NOTCH_PX: i64 = 120;
 
-/// Wheel notches for a scroll distance in screenshot pixels: rounded to the
-/// nearest notch, at least one for any distance that is not zero, same sign.
+/// Only completed notches are posted. The Windows backend retains the signed remainder.
 pub fn scroll_notches(px: i64) -> i64 {
-    if px == 0 {
-        return 0;
-    }
-    let notch = NOTCH_PX.unsigned_abs();
-    let n = (px.unsigned_abs() / notch + u64::from(px.unsigned_abs() % notch >= notch / 2)).clamp(1, i64::MAX as u64)
-        as i64;
-    if px < 0 { -n } else { n }
+    px / NOTCH_PX
 }
 
 /// What the agent holds down after the events it posted (drive mode): keys
@@ -345,10 +338,10 @@ mod tests {
             assert_eq!(scroll_notches(0), 0);
             assert_eq!(scroll_notches(360), 3, "instant 'scroll down': 3 notches of 120 px");
             assert_eq!(scroll_notches(-120), -1);
-            assert_eq!(scroll_notches(1), 1, "a small scroll still moves");
-            assert_eq!(scroll_notches(-2), -1);
+            assert_eq!(scroll_notches(1), 0);
+            assert_eq!(scroll_notches(-2), 0);
             assert_eq!(scroll_notches(179), 1);
-            assert_eq!(scroll_notches(180), 2);
+            assert_eq!(scroll_notches(180), 1);
             assert_eq!(scroll_notches(i64::MIN), -(i64::MAX / 120), "no overflow");
             assert!(scroll_notches(i64::MAX) > 0);
         }

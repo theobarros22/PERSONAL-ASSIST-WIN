@@ -9,7 +9,7 @@
 use std::time::Duration;
 
 use freefall_client_core::backend::Input;
-use freefall_client_core::plan::{Held, PlannedEvent};
+use freefall_client_core::plan::{Held, NOTCH_PX, PlannedEvent};
 use freefall_client_core::privacy::TargetBinding;
 use freefall_client_core::protocol::Mode;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
@@ -35,6 +35,48 @@ use crate::winlist;
 #[derive(Default)]
 pub struct WinInput {
     held: Held,
+    wheel: Option<WheelBalance>,
+}
+
+#[derive(PartialEq, Clone, Copy)]
+struct WheelTarget {
+    mode: Mode,
+    binding: Option<TargetBinding>,
+    window: usize,
+    point: (i32, i32),
+}
+
+struct WheelBalance {
+    target: WheelTarget,
+    x: i64,
+    y: i64,
+}
+
+fn accumulate(
+    previous: Option<WheelBalance>,
+    target: WheelTarget,
+    dx: i64,
+    dy: i64,
+) -> Result<(PlannedEvent, WheelBalance), String> {
+    let mut x = dx;
+    let mut y = dy;
+    if let Some(old) = previous.filter(|old| old.target == target && target.window != 0) {
+        x = x.checked_add(old.x).ok_or("bad_command: wheel overflow")?;
+        y = y.checked_add(old.y).ok_or("bad_command: wheel overflow")?;
+    }
+    keys::wheel_data(x, y)?;
+    let balance = WheelBalance {
+        target,
+        x: x % NOTCH_PX,
+        y: y % NOTCH_PX,
+    };
+    Ok((
+        PlannedEvent::Scroll {
+            dx: x - balance.x,
+            dy: y - balance.y,
+        },
+        balance,
+    ))
 }
 
 fn err(what: &'static str) -> impl Fn(windows::core::Error) -> String {
@@ -337,11 +379,41 @@ impl Input for WinInput {
         mode: Mode,
         target: Option<TargetBinding>,
     ) -> Result<&'static str, String> {
-        match mode {
+        // plan::plan pairs every scroll with its screen position. Stage the
+        // balance until dispatch succeeds. Other actions end a scroll sequence.
+        let old = self.wheel.take();
+        let adjusted;
+        let mut next = None;
+        let events = if let [at @ PlannedEvent::MouseMove { x, y }, PlannedEvent::Scroll { dx, dy }] = events {
+            let point = (x.floor() as i32, y.floor() as i32);
+            // SAFETY: only read the window handle, never dereference it.
+            let window = unsafe { WindowFromPoint(POINT { x: point.0, y: point.1 }) }.0 as usize;
+            let (scroll, balance) = accumulate(
+                old,
+                WheelTarget {
+                    mode,
+                    binding: target,
+                    window,
+                    point,
+                },
+                *dx,
+                *dy,
+            )?;
+            next = Some(balance);
+            adjusted = [at.clone(), scroll];
+            &adjusted[..]
+        } else {
+            events
+        };
+        let result = match mode {
             Mode::Background => background(events, target.ok_or("no_target_app")?),
             Mode::Drive => self.drive(events, target),
             Mode::DryRun | Mode::Guide => Err("bad_command: nothing is posted in this mode".into()),
+        };
+        if result.is_ok() {
+            self.wheel = next;
         }
+        result
     }
 
     fn held(&self) -> Vec<String> {
@@ -361,6 +433,7 @@ type Records = fn(&Held, keys::VirtualScreen, &dyn Fn(char) -> Option<i16>) -> V
 
 impl WinInput {
     fn release_with(&mut self, records_for: Records) -> Result<Vec<String>, String> {
+        self.wheel = None;
         if self.held.is_empty() {
             return Ok(Vec::new());
         }
@@ -373,5 +446,51 @@ impl WinInput {
             return Err(format!("input: Windows blocked releasing {}", names.join(", ")));
         }
         Ok(names)
+    }
+}
+
+#[cfg(test)]
+mod wheel_tests {
+    use super::*;
+    #[test]
+    fn small_steps_reverse_and_isolate_axes_and_targets() {
+        let t = WheelTarget {
+            mode: Mode::Drive,
+            binding: None,
+            window: 1,
+            point: (0, 0),
+        };
+        let (e, b) = accumulate(None, t, 80, -60).unwrap();
+        assert_eq!(e, PlannedEvent::Scroll { dx: 0, dy: 0 });
+        let (e, b) = accumulate(Some(b), t, 50, 30).unwrap();
+        assert_eq!(e, PlannedEvent::Scroll { dx: 120, dy: 0 });
+        assert_eq!((b.x, b.y), (10, -30));
+        let (e, b) = accumulate(Some(b), WheelTarget { window: 2, ..t }, 110, -90).unwrap();
+        assert_eq!(e, PlannedEvent::Scroll { dx: 0, dy: 0 });
+        assert!(accumulate(Some(b), WheelTarget { window: 2, ..t }, i64::MAX, 0).is_err());
+    }
+
+    #[test]
+    fn forty_small_requests_make_one_notch_in_both_modes() {
+        for mode in [Mode::Drive, Mode::Background] {
+            let t = WheelTarget {
+                mode,
+                binding: None,
+                window: 2,
+                point: (1, 2),
+            };
+            let mut previous = None;
+            for i in 1..=40 {
+                let (e, b) = accumulate(previous, t, 0, 3).unwrap();
+                assert_eq!(
+                    e,
+                    PlannedEvent::Scroll {
+                        dx: 0,
+                        dy: if i == 40 { 120 } else { 0 }
+                    }
+                );
+                previous = Some(b);
+            }
+        }
     }
 }
