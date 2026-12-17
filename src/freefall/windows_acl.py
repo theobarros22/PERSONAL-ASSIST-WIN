@@ -125,7 +125,8 @@ def create_private_append(path: Path) -> int:
     try:
         if not is_owner_only(handle):
             raise PermissionError("run log requires Windows ACLs")
-        return msvcrt.open_osfhandle(handle.Detach(), os.O_WRONLY | os.O_APPEND)
+        # O_BINARY: the text layer above already writes the line endings.
+        return msvcrt.open_osfhandle(handle.Detach(), os.O_WRONLY | os.O_APPEND | os.O_BINARY)
     except BaseException:
         handle.Close()
         Path(path).unlink(missing_ok=True)

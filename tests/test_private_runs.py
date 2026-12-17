@@ -348,6 +348,7 @@ def test_windows_managed_folder_and_log_are_owner_only_from_creation(home):
     assert t.path.parent == home / "LocalAppData" / "Freefall" / "runs"
     assert _owner_only(t.path.parent, inherit=True)
     assert _owner_only(t.path, inherit=False)
+    assert b"\r\r" not in t.path.read_bytes() and read_run(t.path)[0]["n"] == 1
     # The shared Freefall folder (tray's brain.log) keeps its inherited ACL.
     assert not _owner_only(t.path.parent.parent, inherit=True)
 
