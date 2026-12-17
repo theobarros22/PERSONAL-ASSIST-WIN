@@ -322,7 +322,12 @@ pub fn run_with_output(
     }
     let created = c.start(Duration::from_secs(5))?;
     output(format!("session {} with {}", created.session, created.brain));
-    c.capture_once()?;
+    if request.is_some() || a.fake {
+        if !a.fake && !c.allow_capture(&created) {
+            return Err("screen sharing not approved for this session".into());
+        }
+        c.capture_once()?;
+    }
     let outcome = match request {
         None => Ok(()), // a connection check
         Some(req) => {
@@ -425,6 +430,31 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn sharing_needs_a_new_explicit_answer_even_after_approval() {
+        let (transport, _brain) = crate::transport::mem_pair();
+        let mut c = Client::new(ClientConfig::new("test"), transport, fakes::backends(None).0);
+        let mut created = crate::protocol::SessionCreated {
+            session: "fixture".into(),
+            brain: "fixture".into(),
+            provider: Some("openai:m".into()),
+            decider: Some("anthropic:m".into()),
+        };
+        assert!(!c.allow_capture(&created));
+        let ui = consent::Scripted {
+            answers: [true, false].into(),
+            ..Default::default()
+        };
+        let asked = ui.asked.clone();
+        c.set_consent(Box::new(ui));
+        assert!(c.allow_capture(&created));
+        created.provider = Some("gemini:m".into());
+        assert!(!c.allow_capture(&created));
+        assert!(!c.allow_capture(&created));
+        assert_eq!(asked.borrow().len(), 3);
+        assert!(asked.borrow()[1].contains("Gemini + Anthropic"));
     }
 
     #[test]

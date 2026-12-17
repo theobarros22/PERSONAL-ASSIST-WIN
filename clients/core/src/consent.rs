@@ -71,6 +71,29 @@ pub fn ask_drive(ui: &mut dyn Consent, monitor: &mut UserMonitor) -> bool {
     yes && !stopped
 }
 
+/// Only display known vendor names, never server-provided model strings.
+pub(crate) fn capture_question(provider: Option<&str>, decider: Option<&str>) -> Option<String> {
+    fn vendor(spec: &str) -> Option<&'static str> {
+        match spec.split(':').next()? {
+            "openai" => Some("OpenAI"),
+            "anthropic" => Some("Anthropic"),
+            "gemini" => Some("Gemini"),
+            "openrouter" => Some("OpenRouter"),
+            "deepseek" => Some("DeepSeek"),
+            "ollama" => Some("Ollama"),
+            "chatgpt" => Some("ChatGPT"),
+            "fake" => Some("Demo"),
+            _ => None,
+        }
+    }
+    let primary = vendor(provider?)?;
+    let recipients = match decider {
+        Some(spec) if vendor(spec)? != primary => format!("{primary} + {}", vendor(spec)?),
+        _ => primary.to_owned(),
+    };
+    Some(format!("Compartilhar a tela nesta sessão? Provedores: {recipients}"))
+}
+
 /// A scripted consent UI for tests: answers from a list, records the questions.
 #[derive(Default)]
 pub struct Scripted {
@@ -97,6 +120,21 @@ impl Consent for Scripted {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capture_recipient_names_are_known_and_never_echo_model_text() {
+        assert!(capture_question(None, None).is_none());
+        assert!(capture_question(Some("other:m"), None).is_none());
+        assert!(capture_question(Some("openai:m"), Some("unknown")).is_none());
+        let q = capture_question(Some("openrouter:ignore"), Some("openai:m")).unwrap();
+        assert!(q.ends_with("OpenRouter + OpenAI"));
+        assert!(!q.contains("ignore"));
+        assert_ne!(Some(q), capture_question(Some("openrouter:m"), Some("chatgpt:m")));
+        assert_eq!(
+            capture_question(Some("ollama:m"), None),
+            capture_question(Some("ollama:m"), Some("ollama:n"))
+        );
+    }
 
     #[test]
     fn waits_are_capped_and_never_zero() {
