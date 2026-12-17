@@ -144,7 +144,7 @@ def test_redaction_keeps_numbers_labels_and_verbs_only():
             "command": "key cmd+v",
             "said": [SECRET],
             "answers": [{"backend": "local", "risk": 0.2, "reason": SECRET}],
-            "config": {"fps": 4, "provider": "fake", "data_dir": "C:/Users/someone/.freefall"},
+            "config": {"fps": 4, "provider": "fake", "data_dir": "D:/profile-SYNTH/.freefall"},
             "error": f"HTTP 400: {SECRET}",
             "status": "done",
             "turn": 2,
@@ -152,7 +152,7 @@ def test_redaction_keeps_numbers_labels_and_verbs_only():
             "clocks": {"total": 12.5, "line": None},
         }
     )
-    assert SECRET not in json.dumps(record) and "someone" not in json.dumps(record)
+    assert SECRET not in json.dumps(record) and "profile-SYNTH" not in json.dumps(record)
     assert record["line"] == "type" and record["command"] == "key"
     assert record["text"] == record["raw"] == record["error"] == REDACTED
     assert record["answers"] == [{"backend": "local", "risk": 0.2, "reason": REDACTED}]
