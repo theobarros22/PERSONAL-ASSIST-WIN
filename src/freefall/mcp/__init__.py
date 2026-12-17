@@ -65,16 +65,34 @@ class Bridge:
     @staticmethod
     async def _open_windows(path):
         """(reader, writer, token) for the brain's loopback control port, or
-        None when no brain is running (missing, stale or malformed endpoint)."""
+        None when no verified brain is running (missing, stale or malformed)."""
         try:
             endpoint = json.loads(Path(path).read_text(encoding="utf-8"))
+            if not isinstance(endpoint, dict):
+                return None
             port, token = int(endpoint["port"]), endpoint["token"]
-            if not isinstance(token, str):
+            if not isinstance(token, str) or isinstance(endpoint["port"], bool):
+                return None
+            pid = endpoint.get("pid")
+            created = endpoint.get("created")
+            if sys.platform == "win32" and (
+                type(pid) is not int or type(created) is not int or pid <= 0 or created <= 0
+            ):
                 return None
             async with asyncio.timeout(5):
                 reader, writer = await asyncio.open_connection("127.0.0.1", port, limit=16 << 20)
         except (OSError, ValueError, KeyError, TypeError, TimeoutError):
             return None
+        if sys.platform == "win32":
+            from ..server.windows_private import verify_loopback_peer
+
+            if not verify_loopback_peer(writer.get_extra_info("socket"), pid, created):
+                writer.close()
+                try:
+                    await writer.wait_closed()
+                except OSError:
+                    pass
+                return None
         return reader, writer, token
 
     async def call(self, op, **args):
@@ -96,9 +114,16 @@ class Bridge:
             try:
                 writer.write(json.dumps(request).encode() + b"\n")
                 await writer.drain()
-                response = json.loads(await reader.readline())
+                raw = await reader.readline()
+                response = json.loads(raw) if raw else {}
+            except (OSError, ValueError):
+                response = {}
             finally:
                 writer.close()
+                try:
+                    await writer.wait_closed()
+                except OSError:
+                    pass
             if token is not None and response.get("error") == "unauthorized":
                 response = {}  # endpoint file from an older run: use the local session
             if "error" in response:
