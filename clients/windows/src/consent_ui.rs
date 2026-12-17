@@ -320,4 +320,54 @@ mod tests {
             "Continue (no answer in 3 s means no)"
         );
     }
+
+    #[test]
+    fn p08_card_rendering_preserves_summary_and_caps_countdown_to_10s() {
+        use freefall_client_core::consent::confirm_wait;
+
+        let wait = confirm_wait(60.0);
+        assert_eq!(wait, Duration::from_secs(10));
+        for summary in [
+            "Enviar mensagem para contato-ficticio@example.com (nao pode ser desfeita)",
+            "Apagar arquivo relatorio-ficticio.txt permanentemente",
+            "Efetuar pagamento de R$ 150,00 para Loja Ficticia",
+        ] {
+            let rendered = confirm_text(summary, wait);
+            assert!(rendered.starts_with(summary), "{rendered}");
+            assert!(rendered.ends_with("(no answer in 10 s means no)"), "{rendered}");
+        }
+    }
+
+    #[test]
+    fn p08_card_rendering_simulated_clock_withdraws_on_deny_expiry_and_cancel() {
+        let fake = Fake {
+            up: true,
+            ..Default::default()
+        };
+        let mut c = ui(fake.clone());
+
+        // 1. Explicit denial withdraws card #1.
+        fake.answer_after.set(Some((0, false)));
+        assert!(!c.confirm("Enviar mensagem", Duration::from_secs(10), &mut || false));
+        assert_eq!(fake.log.borrow().last().unwrap(), "withdraw 1");
+
+        // 2. Simulated-clock expiry withdraws card #2 without real sleep.
+        fake.answer_after.set(None);
+        assert!(!c.confirm("Apagar arquivo", Duration::from_secs(10), &mut || false));
+        assert_eq!(fake.log.borrow().last().unwrap(), "withdraw 2");
+
+        // 3. Cancellation (Esc twice) withdraws card #3 even if Approve was queued later.
+        fake.answer_after.set(Some((10, true)));
+        let mut checks = 0;
+        assert!(!c.confirm("Efetuar pagamento", Duration::from_secs(10), &mut || {
+            checks += 1;
+            checks > 1
+        }));
+        assert_eq!(fake.log.borrow().last().unwrap(), "withdraw 3");
+
+        // 4. Positive control: explicit Approve returns true and moves pill back to thinking.
+        fake.answer_after.set(Some((1, true)));
+        assert!(c.confirm("Enviar mensagem", Duration::from_secs(10), &mut || false));
+        assert_eq!(fake.log.borrow().last().unwrap(), "status thinking");
+    }
 }
