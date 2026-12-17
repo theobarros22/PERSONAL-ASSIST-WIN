@@ -27,6 +27,18 @@ registra os logs em `%LOCALAPPDATA%\Freefall\brain.log`
 e o encerra ao Sair. O brain roda em um job do Windows vinculado à bandeja, então ele
 também para quando a bandeja é encerrada de qualquer outra forma (uma falha, Gerenciador de Tarefas).
 
+**Segurança da conexão local.** Atualize e reinicie o cliente e o motor juntos.
+A bandeja só usa o motor que ela iniciou. Se a porta estiver ocupada, feche sua
+outra instância ou escolha uma porta livre e reinicie a bandeja. Pela linha
+de comando, ainda é possível usar um motor compatível iniciado manualmente.
+Antes de enviar credenciais, o cliente verifica o processo conectado, o horário
+de criação e o usuário do Windows contra a identidade local da sessão. Os
+pedidos da bandeja também verificam a identificação daquela inicialização.
+O motor cria os arquivos de sessão, identidade e controle com acesso exclusivo
+do proprietário. Arquivos antigos de portas sem uso permanecem inalterados.
+A proteção separa contas. Programas com a mesma conta ou privilégios de
+administrador continuam dentro do limite de confiança.
+
 **Modelo e chaves de API.** O menu **Modelo** da bandeja oferece estes provedores (OpenAI por padrão; Anthropic, Gemini, OpenRouter,
 DeepSeek, Local com Ollama, o plano ChatGPT, Demo). Ao escolher um, a opção é salva
 e reinicia o brain que a bandeja iniciou com `--provider` e apenas as chaves
