@@ -175,9 +175,11 @@ class WireGate(SafetyGate):
         # The score can demand confirmation before the target floor supplies a
         # reason. Show the quoted, bounded dialog only on the card.
         pixel = cmd.args.get("pixel_target")
+        focus = cmd.args.get("focus_target")
+        card_el = pixel or focus
         # Typing can move focus away from its initial field mid-command.
-        if pixel or cmd.verb == "el_press":
-            target = self._describe(cmd, target, [pixel] if pixel else [])
+        if card_el or cmd.verb == "el_press":
+            target = self._describe(cmd, target, [card_el] if card_el else [])
         if hint := cmd.args.get("live_hint"):
             resolved = self._describe(cmd, "", [hint])
             target = f"{target}, Live resolved {resolved}" if pixel else resolved
@@ -599,6 +601,10 @@ class SessionBrain(Brain):
                         targets.append(hint)
                         a["live_hint"] = hint
                         break
+        elif cmd.verb in ("press", "hold") and plan["targets"]:
+            risky_focus = next((el for el in plan["targets"] if self.gate.floor(cmd, targets=[el])), None)
+            if risky_focus is not None:
+                a["focus_target"] = risky_focus
         return plan
 
     async def raw(self, lines):
