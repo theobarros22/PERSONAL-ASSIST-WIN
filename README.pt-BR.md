@@ -58,8 +58,8 @@ Uma boa primeira contribuição pode ser testar se o leitor permite retomar uma 
 Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC com as ferramentas de compilação C++ e Windows SDK. Execute no disco de projetos, em uma pasta nova.
 
 ```powershell
-git clone https://github.com/theobarros22/PERSONAL-ASSIST-WIN.git
-Set-Location PERSONAL-ASSIST-WIN
+git clone https://github.com/theobarros22/skydiver-for-windows.git
+Set-Location skydiver-for-windows
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\python.exe scripts/windows_lock.py check-lock --target windows
