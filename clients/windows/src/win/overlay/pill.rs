@@ -317,18 +317,20 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
             REBUILD.store(true, SeqCst);
             LRESULT(0)
         }
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+            let now = Instant::now();
+            let shown = *SHOWN.lock().unwrap();
+            // The agent's own press, or one on a card that has only just appeared, arms nothing.
+            let hit = button_at().filter(|(_, id)| !is_own_input() && card_takes_presses(shown, *id, now));
+            *PRESSED.lock().unwrap() = hit.map(|h| (h, now));
+            LRESULT(0)
+        }
         WM_LBUTTONUP => {
+            let pressed = PRESSED.lock().unwrap().take();
             if is_own_input() {
                 return LRESULT(0);
             }
-            let (x, y) = super::cursor_pos();
-            let hit = HITS
-                .lock()
-                .unwrap()
-                .iter()
-                .find(|(r, _, _)| inside(r, x as f64, y as f64))
-                .map(|(_, d, id)| (*d, *id));
-            if let (Some((d, id)), Some(f)) = (hit, ANSWER.get()) {
+            if let (Some((d, id)), Some(f)) = (click(pressed, button_at(), Instant::now()), ANSWER.get()) {
                 f(id, d);
             }
             LRESULT(0)
@@ -339,6 +341,46 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
 
 /// The card's buttons this frame: (l, t, r, b) in screen px, decision, approval id.
 static HITS: Mutex<Vec<([f64; 4], &'static str, u32)>> = Mutex::new(Vec::new());
+/// A button of the approval card: its decision and the approval's id.
+type Button = (&'static str, u32);
+/// The button the left mouse button went down on, and when.
+static PRESSED: Mutex<Option<(Button, Instant)>> = Mutex::new(None);
+/// The approval whose card is on screen, and since when.
+static SHOWN: Mutex<Option<(u32, Instant)>> = Mutex::new(None);
+/// A new card takes no press for this long, so the second click of a double
+/// click on one card cannot answer the next one, drawn in the same place.
+const CARD_ARM: Duration = Duration::from_millis(500);
+/// A press answers only when the button comes up this soon after.
+const PRESS_HOLD: Duration = Duration::from_secs(5);
+
+/// The card's button under the pointer.
+fn button_at() -> Option<Button> {
+    let (x, y) = super::cursor_pos();
+    let hits = HITS.lock().unwrap();
+    hits.iter()
+        .find(|(r, _, _)| inside(r, x as f64, y as f64))
+        .map(|(_, d, id)| (*d, *id))
+}
+
+/// Has the card of approval `id` been on screen long enough to take a press?
+fn card_takes_presses(shown: Option<(u32, Instant)>, id: u32, now: Instant) -> bool {
+    shown.is_some_and(|(card, since)| card == id && now.duration_since(since) >= CARD_ARM)
+}
+
+/// The answer a mouse-up gives: the button it is over, only when the press
+/// began on that same button of the same approval. A click that began
+/// anywhere else answers nothing.
+fn click(pressed: Option<(Button, Instant)>, released: Option<Button>, now: Instant) -> Option<Button> {
+    let (button, at) = pressed?;
+    (released == Some(button) && now.duration_since(at) <= PRESS_HOLD).then_some(button)
+}
+
+/// The card on screen and since when: kept while the same approval stays up.
+fn card_shown(was: Option<(u32, Instant)>, id: Option<u32>, now: Instant) -> Option<(u32, Instant)> {
+    let id = id?;
+    Some(was.filter(|(card, _)| *card == id).unwrap_or((id, now)))
+}
+
 fn inside(r: &[f64; 4], x: f64, y: f64) -> bool {
     x >= r[0] && x < r[2] && y >= r[1] && y < r[3]
 }
@@ -1958,6 +2000,10 @@ fn run(rx: mpsc::Receiver<Event>, started: mpsc::SyncSender<()>) -> Result<(), S
             paint_drawings(&mut p, now, &mons, &mut texts, &mut wraps);
             // the card takes clicks on its own pixels (transparent pixels still pass through); otherwise click-through
             let want = !hits.is_empty();
+            {
+                let mut shown = SHOWN.lock().unwrap();
+                *shown = card_shown(*shown, hits.first().map(|h| h.2), now);
+            }
             *HITS.lock().unwrap() = hits;
             if want != clickable {
                 let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
@@ -2570,6 +2616,49 @@ mod tests {
         });
         assert_eq!(st.pos, (500.0, 300.0), "a key press leaves the pointer where it was");
         assert_eq!(st.act.0, "Pressing Ctrl+S");
+    }
+
+    #[test]
+    fn a_click_answers_only_when_it_began_on_the_same_button() {
+        let t = Instant::now();
+        let (approve, deny) = (("approve", 7), ("deny", 7));
+        assert_eq!(click(Some((approve, t)), Some(approve), t), Some(approve));
+        assert_eq!(click(Some((deny, t)), Some(deny), t), Some(deny));
+        // Released on a button with no press on it: a drag that began elsewhere.
+        assert_eq!(click(None, Some(approve), t), None);
+        // Pressed on one button, released on the other, or off the card.
+        assert_eq!(click(Some((deny, t)), Some(approve), t), None);
+        assert_eq!(click(Some((approve, t)), None, t), None);
+        // The next approval's card took the place of the one pressed.
+        assert_eq!(click(Some((approve, t)), Some(("approve", 8)), t), None);
+        // A press left over from long ago.
+        assert_eq!(click(Some((approve, t)), Some(approve), t + PRESS_HOLD), Some(approve));
+        assert_eq!(
+            click(
+                Some((approve, t)),
+                Some(approve),
+                t + PRESS_HOLD + Duration::from_millis(1)
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn a_new_card_takes_no_press_at_first() {
+        let t = Instant::now();
+        let shown = card_shown(None, Some(7), t);
+        assert_eq!(shown, Some((7, t)));
+        assert!(!card_takes_presses(shown, 7, t + Duration::from_millis(100)));
+        assert!(card_takes_presses(shown, 7, t + CARD_ARM));
+        // The same card redrawn keeps its time; the next card starts again.
+        let later = t + Duration::from_secs(2);
+        assert_eq!(card_shown(shown, Some(7), later), shown);
+        let next = card_shown(shown, Some(8), later);
+        assert_eq!(next, Some((8, later)));
+        assert!(!card_takes_presses(next, 8, later + Duration::from_millis(100)));
+        assert!(!card_takes_presses(next, 7, later + CARD_ARM));
+        assert_eq!(card_shown(next, None, later), None);
+        assert!(!card_takes_presses(None, 7, later));
     }
 
     #[test]
