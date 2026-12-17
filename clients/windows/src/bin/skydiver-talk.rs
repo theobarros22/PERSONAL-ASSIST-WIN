@@ -68,19 +68,39 @@ fn main() -> Result<(), String> {
                 },
                 1.0,
             );
-            engine.speak(voice::Request {
-                generation: 1,
-                text,
-                voice_id: id,
-                rate: 1.0,
-            });
-            loop {
-                match rx.recv_timeout(Duration::from_secs(90)) {
-                    Ok(voice::Event::Ended(_)) => return Ok(()),
-                    Ok(voice::Event::Failed(..)) | Err(_) => return Err("Falha na voz".into()),
-                    _ => {}
+            let sentences = reader::segments(&text).map_err(|_| "Texto de resposta inválido")?;
+            let mut generation = 0;
+            for sentence in sentences {
+                'attempt: for attempt in 0..2 {
+                    generation += 1;
+                    engine.speak(voice::Request {
+                        generation,
+                        text: text[sentence.clone()].to_owned(),
+                        voice_id: id.clone(),
+                        rate: 1.0,
+                    });
+                    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+                    let mut started = false;
+                    loop {
+                        match rx.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now())) {
+                            Ok(voice::Event::Started(g)) if g == generation => started = true,
+                            Ok(voice::Event::Ended(g)) if g == generation => break 'attempt,
+                            Ok(voice::Event::Failed(g, failure)) if g == generation => {
+                                if !started
+                                    && attempt == 0
+                                    && matches!(failure, reader::Failure::Playback | reader::Failure::Device)
+                                {
+                                    continue 'attempt;
+                                }
+                                return Err(format!("Falha na voz: {failure:?}"));
+                            }
+                            Err(_) => return Err("Tempo esgotado na reprodução da fala".into()),
+                            _ => {}
+                        }
+                    }
                 }
             }
+            Ok(())
         }
         _ => Err("mic | frame APP PID | say".into()),
     }
