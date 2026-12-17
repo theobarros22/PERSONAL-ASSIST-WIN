@@ -34,3 +34,7 @@ Com uma única janela visível do aplicativo alvo, execute `& $python -B -m free
 - O teste de visão pelo ChatGPT excedeu o prazo. A rodada aprovada usou o OCR local do Windows.
 - O ensaio usou captura privada da janela e buffers em memória, com registro apenas de etapas e níveis de sinal.
 - A conversa roda como piloto separado da bandeja e do MSI.
+
+### Reteste da reprodução
+
+A versão de correção reaproveita a segmentação do leitor, espera o fim de cada frase e permite uma nova tentativa quando o dispositivo ou o player falha antes do início. O Windows compilou a versão release em L:. O OCR local identificou os dados da agenda fictícia e o leitor concluiu duas respostas consecutivas. Esse ensaio usou uma pergunta escrita. Nas duas tentativas pelo microfone, o sinal ficou abaixo do necessário para transcrever. O reteste com fala após a correção permanece pendente.
