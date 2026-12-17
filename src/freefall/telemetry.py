@@ -54,7 +54,7 @@ PUBLIC_STRINGS = frozenset(
 )
 # A command line ("type hunter2", "click 'Pay now'") keeps its verb only.
 VERB_KEYS = frozenset({"command", "line"})
-_VERB = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{0,31}")
+_VERB = re.compile(r"[A-Za-z_]+\b")
 
 # App-managed logs: only files with this name in the managed folder are ever
 # removed by retention. Logs in a folder the user chose are never removed.

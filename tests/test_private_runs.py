@@ -161,6 +161,15 @@ def test_redaction_keeps_numbers_labels_and_verbs_only():
     assert record["clocks"] == {"total": 12.5, "line": None}
 
 
+@pytest.mark.parametrize("text", ["-example", ".example"])
+def test_redaction_uses_the_same_verb_boundary_as_the_parser(text):
+    from freefall.commands import parse_line
+
+    cmd = parse_line("type" + text)
+    assert cmd.verb == "type" and cmd.args["text"] == text
+    assert redact({"command": cmd.raw, "line": cmd.raw}) == {"command": "type", "line": "type"}
+
+
 def test_serve_session_log_is_redacted_and_managed(home, monkeypatch):
     import asyncio
 
