@@ -601,8 +601,10 @@ class SessionBrain(Brain):
                         targets.append(hint)
                         a["live_hint"] = hint
                         break
-        elif cmd.verb in ("press", "hold") and plan["targets"] and self.gate.floor(cmd, targets=plan["targets"]):
-            a["focus_target"] = plan["targets"][0]
+        elif cmd.verb in ("press", "hold") and plan["targets"]:
+            risky_focus = next((el for el in plan["targets"] if self.gate.floor(cmd, targets=[el])), None)
+            if risky_focus is not None:
+                a["focus_target"] = risky_focus
         return plan
 
     async def raw(self, lines):
