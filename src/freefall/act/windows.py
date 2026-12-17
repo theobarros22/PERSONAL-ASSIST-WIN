@@ -7,6 +7,7 @@ tell agent input from real user input, like kCGEventSourceUserData on macOS.
 from __future__ import annotations
 
 import ctypes
+import math
 import time
 from ctypes import wintypes
 
@@ -37,12 +38,10 @@ NOTCH_PX = 120  # clients/core plan::NOTCH_PX
 
 
 def wheel_notches(px: int) -> int:
-    """Wheel notches for a scroll distance in screenshot pixels, as in the
-    Windows client (clients/core plan::scroll_notches): the nearest whole
-    notch, at least one, sign kept. From pixels, not lines: rounding twice
-    turned 180 px into one notch instead of two."""
-    d = abs(px)
-    n = max(1, d // NOTCH_PX + (d % NOTCH_PX >= NOTCH_PX // 2)) if px else 0
+    """Truncate toward zero. WindowsBackend keeps the signed fraction."""
+    n = abs(px) // NOTCH_PX
+    if n > 32767 // WHEEL_DELTA:
+        raise ValueError("wheel delta out of range")
     return -n if px < 0 else n
 
 
@@ -191,10 +190,13 @@ BUTTON_UP = {"left": MOUSEEVENTF_LEFTUP, "right": MOUSEEVENTF_RIGHTUP, "middle":
 
 class WindowsBackend:
     name = "sendinput"
+    _wheel: tuple[tuple[int, int, int], int, int] | None = None
 
     def __init__(self) -> None:
         ensure_dpi_aware()
         self._user32 = ctypes.WinDLL("user32", use_last_error=True)
+        self._user32.WindowFromPoint.argtypes = [wintypes.POINT]
+        self._user32.WindowFromPoint.restype = wintypes.HWND
         self._user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
         self._user32.SendInput.restype = wintypes.UINT
 
@@ -232,6 +234,9 @@ class WindowsBackend:
         return [_key_input(vk=vk, scan=scan, flags=flags)]
 
     def post(self, e: OSEvent) -> None:
+        # Never carry a balance through failed dispatch or another action.
+        old, self._wheel = self._wheel, None
+        point = (math.floor(e.x), math.floor(e.y)) if e.x is not None and e.y is not None else None
         if e.kind == "sleep":
             time.sleep(e.ms / 1000.0)
             return
@@ -250,13 +255,29 @@ class WindowsBackend:
                     raise ValueError(f"unknown mouse button {e.button!r}")
                 inputs.append(_mouse_input(BUTTON_UP[e.button]))
             elif e.kind == "scroll":
-                # px_dy > 0 is down and px_dx > 0 right; the Windows wheel is
-                # negative for down and positive for right.
-                if e.px_dy:
-                    inputs.append(_mouse_input(MOUSEEVENTF_WHEEL, data=-wheel_notches(e.px_dy) * WHEEL_DELTA))
-                if e.px_dx:
-                    inputs.append(_mouse_input(MOUSEEVENTF_HWHEEL, data=wheel_notches(e.px_dx) * WHEEL_DELTA))
+                dx, dy = e.px_dx, e.px_dy
+                target = None
+                if point is not None:
+                    x, y = point
+                    hwnd = self._user32.WindowFromPoint(wintypes.POINT(x, y))
+                    if hwnd:
+                        target = (x, y, hwnd)
+                if old and old[0] == target:
+                    dx += old[1]
+                    dy += old[2]
+                wx, wy = wheel_notches(dx), wheel_notches(dy)
+                if wy:
+                    inputs.append(_mouse_input(MOUSEEVENTF_WHEEL, data=-wy * WHEEL_DELTA))
+                if wx:
+                    inputs.append(_mouse_input(MOUSEEVENTF_HWHEEL, data=wx * WHEEL_DELTA))
+                self._dispatch(inputs)
+                if target:
+                    self._wheel = (target, dx - wx * NOTCH_PX, dy - wy * NOTCH_PX)
+                return
             self._dispatch(inputs)
+            # plan_events precedes each scroll with a move to the same point.
+            if e.kind == "mouse_move" and old and point == old[0][:2]:
+                self._wheel = old
             return
         if e.kind in {"key_down", "key_up"}:
             vk = VK_NAMES.get(e.key or "")  # already canonicalized by the parser
