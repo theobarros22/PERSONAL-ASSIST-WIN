@@ -758,14 +758,16 @@ async def _run_async(args, cfg: Config) -> int:
     from .providers._http import aclose_all
     from .safety import KillSwitch, SafetyGate, terminal_confirm
     from .tasks import TaskStore
-    from .telemetry import Telemetry
+    from .telemetry import session_telemetry
 
     live = bool(args.live)
     clock = SessionClock()
     out = Printer(clock)
-    tele = Telemetry(cfg.runs_dir, clock)
+    # Off by default: log_sessions or --runs-dir turns the (redacted) log on.
+    tele = session_telemetry(cfg, clock, enabled=cfg.log_sessions or bool(getattr(args, "runs_dir", None)))
     mode = "LIVE" if live else "dry-run (nothing is injected)"
     out(f"freefall {__version__} | mode={mode} | session {tele.session_id}")
+    out(f"session log: {tele.path}" if tele.path else "session log: off (log_sessions or --runs-dir turns it on)")
 
     provider = get_provider(cfg.provider, cfg)
     decider_spec = cfg.decider
@@ -1125,7 +1127,7 @@ def cmd_run(args) -> int:
 def cmd_replay(args) -> int:
     from .brain import timing_table
     from .clock import ActionTiming
-    from .telemetry import RunRecordError, iter_run
+    from .telemetry import REDACTED, RunRecordError, iter_run
 
     def emit(text: str, *, file: TextIO = sys.stdout) -> None:
         # Redirected Windows streams may use a code page that can't represent the log.
@@ -1135,7 +1137,17 @@ def cmd_replay(args) -> int:
             safe = text.encode(file.encoding, errors="backslashreplace").decode(file.encoding)
             print(safe, file=file)
 
-    path = Path(args.run)
+    if args.run is None:
+        from .telemetry import managed_runs_dir, runs_dir_chosen
+
+        try:
+            cfg = load_config()
+            path = Path(cfg.runs_dir) if runs_dir_chosen(cfg) else managed_runs_dir(cfg.data_dir)
+        except (OSError, ConfigError) as exc:
+            emit(f"no runs folder: {exc}", file=sys.stderr)
+            return 1
+    else:
+        path = Path(args.run)
     if path.is_dir():
         latest = max(
             (entry for entry in path.glob("*.jsonl") if entry.is_file()),
@@ -1172,14 +1184,15 @@ def cmd_replay(args) -> int:
         elif kind == "turn":
             emit(f"[{ev['t']:7.3f}] turn {ev['turn']} frame #{ev['frame_seq']}")
         elif kind == "turn_done":
-            for line in (ev.get("text") or "").splitlines():
+            # Redacted logs (the default) keep no model reply text.
+            for line in ("" if ev.get("text") == REDACTED else ev.get("text") or "").splitlines():
                 if line.strip():
                     emit(f"           | {line}")
         elif kind == "timing":
             fields = {k: ev.get(k) for k in ActionTiming.__dataclass_fields__}
             timings.append(ActionTiming(**fields))
         elif kind == "run_done":
-            emit(f"[{ev['t']:7.3f}] {ev['status']}: {ev.get('summary', '')}")
+            emit(f"[{ev['t']:7.3f}] {ev['status']}: {ev.get('summary', ev.get('kind', ''))}")
     if timings:
         emit("\n" + timing_table(timings))
     return 1 if incomplete else 0
@@ -1350,7 +1363,12 @@ def build_parser() -> argparse.ArgumentParser:
     m.set_defaults(func=cmd_models)
 
     rp = sub.add_parser("replay", help="print a recorded run (JSONL) with its timing table")
-    rp.add_argument("run", nargs="?", default="runs", help="run file or runs/ directory (latest)")
+    rp.add_argument(
+        "run",
+        nargs="?",
+        default=None,
+        help="run file or folder (latest); default: the configured or app-managed runs folder",
+    )
     rp.set_defaults(func=cmd_replay)
 
     b = sub.add_parser("bench", help="measure capture and provider latency, or Live mode vs the planner (bench live)")
