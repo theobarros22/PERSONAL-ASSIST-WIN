@@ -3,6 +3,10 @@
 
 """Keep the SQLite database and its transient journals in a private directory."""
 
+import ctypes
+import sqlite3
+from contextlib import closing
+from ctypes import wintypes
 from pathlib import Path
 
 import pywintypes
@@ -10,7 +14,7 @@ import win32con
 import win32file
 import win32security as sec
 
-from ..windows_acl import current_user_sid, ensure_private_dir
+from ..windows_acl import current_user_sid, ensure_private_dir, is_owner_only, owner_only_security_attributes
 
 
 def _check_file(path: Path) -> None:
@@ -46,20 +50,112 @@ def _check_file(path: Path) -> None:
         handle.Close()
 
 
+def _exists(path: Path) -> bool:
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _rename(handle, dest: Path) -> None:
+    # FILE_RENAME_INFO uses a byte count, including both halves of surrogate pairs.
+    name = str(dest.absolute()).encode("utf-16-le")
+
+    class RenameInfo(ctypes.Structure):
+        _fields_ = [
+            ("replace", wintypes.BOOLEAN),
+            ("root", wintypes.HANDLE),
+            ("length", wintypes.DWORD),
+            ("name", wintypes.WCHAR * (len(name) // 2 + 1)),
+        ]
+
+    info = RenameInfo(False, None, len(name))
+    ctypes.memmove(ctypes.addressof(info) + RenameInfo.name.offset, name, len(name))
+    rename = ctypes.WinDLL("kernel32", use_last_error=True).SetFileInformationByHandle
+    rename.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+    rename.restype = wintypes.BOOL
+    if not rename(int(handle), 3, ctypes.byref(info), ctypes.sizeof(info)):  # FileRenameInfo
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _validate(handle) -> None:
+    size = win32file.GetFileSize(handle)
+    if not 100 <= size <= 128 * 1024 * 1024:
+        raise ValueError("unsupported history size")
+    _, image = win32file.ReadFile(handle, size)
+    if len(image) != size or not image.startswith(b"SQLite format 3\x00"):
+        raise ValueError("invalid SQLite header")
+    # deserialize cannot open WAL mode. Only the in-memory validation copy changes.
+    if image[18:20] == b"\x02\x02":
+        image = image[:18] + b"\x01\x01" + image[20:]
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.deserialize(image)
+        db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("PRAGMA query_only=ON")
+        if db.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+            raise ValueError("damaged history")
+        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
+        if db.execute("SELECT 1 FROM sqlite_schema WHERE type IN ('trigger','view')").fetchone():
+            raise ValueError("unexpected schema objects")
+        if not {"tasks", "notes", "history"} <= tables:
+            raise ValueError("unexpected database")
+        for query in (
+            "SELECT id,title,status,created,updated FROM tasks LIMIT 0",
+            "SELECT id,task_id,text,created FROM notes LIMIT 0",
+            "SELECT id,task_id,session,kind,text,created FROM history LIMIT 0",
+        ):
+            db.execute(query)
+
+
+_SIDECARS = ("-journal", "-wal", "-shm")
+
+
+def _migrate(path: Path, dest: Path) -> None:
+    handle = win32file.CreateFile(
+        str(path), win32con.GENERIC_READ | win32con.WRITE_DAC | win32con.DELETE,
+        0, None, win32con.OPEN_EXISTING, win32file.FILE_FLAG_OPEN_REPARSE_POINT, None,
+    )
+    try:
+        info = win32file.GetFileInformationByHandle(handle)
+        if info[0] & (win32con.FILE_ATTRIBUTE_DIRECTORY | win32con.FILE_ATTRIBUTE_REPARSE_POINT) or info[7] != 1:
+            raise ValueError("unsafe source")
+        owner = sec.GetSecurityInfo(handle, sec.SE_FILE_OBJECT, sec.OWNER_SECURITY_INFORMATION)
+        if owner.GetSecurityDescriptorOwner() != current_user_sid():
+            raise ValueError("unexpected owner")
+        if any(_exists(Path(str(path) + suffix)) for suffix in _SIDECARS):
+            raise ValueError("pending recovery")
+        _validate(handle)
+        ensure_private_dir(dest.parent)
+        if any(_exists(Path(str(dest) + suffix)) for suffix in ("", *_SIDECARS)):
+            raise ValueError("destination in use")
+        dacl = owner_only_security_attributes().SECURITY_DESCRIPTOR.GetSecurityDescriptorDacl()
+        sec.SetSecurityInfo(
+            handle, sec.SE_FILE_OBJECT, sec.DACL_SECURITY_INFORMATION | sec.PROTECTED_DACL_SECURITY_INFORMATION,
+            None, None, dacl, None,
+        )
+        if not is_owner_only(handle):
+            raise ValueError("unverified permissions")
+        _rename(handle, dest)
+    finally:
+        handle.Close()
+
+
 def private_db(path: Path) -> Path:
     if not path.name or ":" in path.name or path.name.endswith((" ", ".")):
         raise ValueError("invalid database name")
-    # Never silently replace an existing history or separate it from crash recovery data.
-    for suffix in ("", "-journal", "-wal", "-shm"):
-        try:
-            path.with_name(path.name + suffix).lstat()
-        except FileNotFoundError:
-            continue
-        raise PermissionError("Existing task history requires offline migration to a private folder")
     folder = path.parent / (path.name + ".private")
+    try:
+        if _exists(path):
+            _migrate(path, folder / path.name)
+        elif any(_exists(Path(str(path) + suffix)) for suffix in _SIDECARS):
+            raise ValueError("orphaned recovery files")
+    except (OSError, pywintypes.error, sqlite3.Error, ValueError) as exc:
+        message = "Cannot complete offline migration. Close task clients and check history files."
+        raise PermissionError(message) from exc
     ensure_private_dir(folder)
     try:
-        for suffix in ("", "-journal", "-wal", "-shm"):
+        for suffix in ("", *_SIDECARS):
             _check_file(folder / (path.name + suffix))
     except pywintypes.error as exc:
         raise PermissionError("cannot verify task database security") from exc

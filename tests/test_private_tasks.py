@@ -96,3 +96,119 @@ def test_cli_reports_migration_without_touching_history(tmp_path, monkeypatch, c
     assert cli.main(["run", "--text", "example", "--no-tap"]) == 2
     assert "offline migration" in capsys.readouterr().err
     assert path.read_bytes() == b"existing"
+
+
+def legacy(path, mode="delete"):
+    import sqlite3
+
+    from freefall.tasks import SCHEMA
+
+    with closing(sqlite3.connect(path)) as db:
+        db.execute(f"PRAGMA journal_mode={mode}")
+        db.executescript(SCHEMA)
+        db.execute("INSERT INTO tasks VALUES (17, 'Revisão', 'active', 1, 2)")
+        db.execute("INSERT INTO notes VALUES (31, 17, 'ação', 3)")
+        db.execute("INSERT INTO history VALUES (51, 17, 'session', 'note', 'ok', 4)")
+        db.commit()
+        return list(db.iterdump())
+
+
+@pytest.mark.parametrize("mode", ["delete", "wal"])
+def test_migrate_once_preserves_every_row(tmp_path, mode):
+    path = tmp_path / "tasks.sqlite"
+    expected = legacy(path, mode)
+    with closing(TaskStore(path)) as store:
+        assert not path.exists()
+        assert list(store.db.iterdump()) == expected
+        assert store.db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        assert_private(Path(store.db.execute("PRAGMA database_list").fetchone()[2]))
+        assert store.add("Next").id == 18
+    with closing(TaskStore(path)) as store:
+        assert store.notes(17) == ["ação"]
+        assert len(store.list()) == 2
+
+
+def test_retry_after_rename_failure(tmp_path, monkeypatch):
+    from freefall.tasks import windows_private
+
+    path = tmp_path / "tasks.sqlite"
+    expected = legacy(path)
+    before = path.read_bytes()
+
+    def fail(*args):
+        raise PermissionError("simulated interruption")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(windows_private, "_rename", fail)
+        with pytest.raises(PermissionError):
+            TaskStore(path)
+    assert path.read_bytes() == before
+    assert_private(path)
+    with closing(TaskStore(path)) as store:
+        assert list(store.db.iterdump()) == expected
+
+
+@pytest.mark.parametrize("case", ["busy", "conflict", "link", "recovery"])
+def test_migration_refuses_unsafe_source(tmp_path, case):
+    path = tmp_path / "tasks.sqlite"
+    if case == "conflict":
+        with closing(TaskStore(path)) as store:
+            store.add("Other")
+            dest = Path(store.db.execute("PRAGMA database_list").fetchone()[2])
+        other = dest.read_bytes()
+    legacy(path)
+    before = path.read_bytes()
+    if case == "link":
+        (tmp_path / "link").hardlink_to(path)
+    if case == "recovery":
+        (tmp_path / "tasks.sqlite-wal").write_bytes(b"recovery")
+    if case == "busy":
+        with path.open("rb"), pytest.raises(PermissionError):
+            TaskStore(path)
+    else:
+        with pytest.raises(PermissionError):
+            TaskStore(path)
+    assert path.read_bytes() == before
+    if case == "conflict":
+        assert dest.read_bytes() == other
+
+
+def test_racing_destination_never_overwritten(tmp_path, monkeypatch):
+    from freefall.tasks import windows_private
+
+    path = tmp_path / "tasks.sqlite"
+    legacy(path)
+    before = path.read_bytes()
+    rename = windows_private._rename
+
+    def race(handle, dest):
+        dest.write_bytes(b"other")
+        rename(handle, dest)
+
+    monkeypatch.setattr(windows_private, "_rename", race)
+    with pytest.raises(PermissionError):
+        TaskStore(path)
+    assert path.read_bytes() == before
+    assert (tmp_path / "tasks.sqlite.private" / path.name).read_bytes() == b"other"
+
+
+@pytest.mark.parametrize("case", ["unrelated", "truncated", "trigger"])
+def test_migration_rejects_invalid_schema_or_damage(tmp_path, case):
+    import sqlite3
+
+    path = tmp_path / "tasks.sqlite"
+    if case == "unrelated":
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE other (id INTEGER)")
+    else:
+        legacy(path)
+        if case == "truncated":
+            path.write_bytes(path.read_bytes()[:512])
+        else:
+            with closing(sqlite3.connect(path)) as db:
+                db.execute("CREATE TRIGGER unexpected AFTER INSERT ON notes BEGIN DELETE FROM history; END")
+    before = path.read_bytes()
+    with pytest.raises(PermissionError):
+        TaskStore(path)
+    assert path.read_bytes() == before
+    assert not (tmp_path / "tasks.sqlite.private").exists()
