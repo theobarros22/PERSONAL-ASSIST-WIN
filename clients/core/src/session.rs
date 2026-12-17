@@ -781,11 +781,15 @@ impl<T: Transport> Client<T> {
                     e.label.as_ref(),
                     e.placeholder.as_ref(),
                     e.id.as_ref(),
+                    e.help.as_ref(),
+                    e.dialog.as_ref(),
                 ) == (
                     el.title.as_ref(),
                     el.label.as_ref(),
                     el.placeholder.as_ref(),
                     el.id.as_ref(),
+                    el.help.as_ref(),
+                    el.dialog.as_ref(),
                 )
                 && (e.x - el.x).abs() <= 1
                 && (e.y - el.y).abs() <= 1
@@ -886,11 +890,20 @@ impl<T: Transport> Client<T> {
         pointer: Point,
         frontmost: Option<TargetBinding>,
     ) -> Result<(), String> {
+        let ax_focus = self.binding().and_then(|target| {
+            self.b.ax.focused(target).map(|mut f| {
+                if f.after_cmd.is_none() {
+                    f.after_cmd = self.results.last().map(|r| r.cmd_id.clone());
+                }
+                f
+            })
+        });
         let state = ClientState {
             held,
             frontmost_app: privacy::frontmost_for_wire(frontmost, &self.cfg.scope),
             pointer,
             drive_consent: (self.cfg.mode == Mode::Drive).then_some(self.cfg.drive_consent),
+            ax_focus,
         };
         self.send(ev::CLIENT_STATE, &state)
     }

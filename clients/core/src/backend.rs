@@ -3,7 +3,7 @@
 
 use crate::plan::PlannedEvent;
 use crate::privacy::{AxNode, CapturePlan, ProcessProbe, TargetBinding, WindowInfo};
-use crate::protocol::{AxElement, DisplayInfo, Mode};
+use crate::protocol::{AxElement, AxFocus, DisplayInfo, Mode};
 
 /// One encoded frame.
 #[derive(Debug, Clone)]
@@ -50,6 +50,11 @@ pub trait Accessibility {
     /// Act on an element without the pointer (invoke, focus, set value).
     /// Returns the `observed.via` value: ax-press, ax-focus, ax-insert, ax-value.
     fn act(&mut self, target: TargetBinding, element: &AxElement, action: &AxAction) -> Result<&'static str, String>;
+    /// The currently focused element of `target` (role, title, optional dialog
+    /// context). Never returns password fields or elements of another process.
+    fn focused(&mut self, _target: TargetBinding) -> Option<AxFocus> {
+        None
+    }
 }
 
 pub trait Input {

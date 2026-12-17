@@ -5,7 +5,7 @@
 
 use freefall_client_core::backend::AxAction;
 use freefall_client_core::privacy::{AxNode, TargetBinding};
-use freefall_client_core::protocol::AxElement;
+use freefall_client_core::protocol::{AxElement, AxFocus};
 
 /// UIA_*ControlTypeId values.
 pub mod control {
@@ -61,18 +61,22 @@ pub mod property {
     pub const NAME: i32 = 30005;
     pub const IS_ENABLED: i32 = 30010;
     pub const AUTOMATION_ID: i32 = 30011;
+    pub const CLASS_NAME: i32 = 30012;
     pub const HELP_TEXT: i32 = 30013;
     pub const IS_PASSWORD: i32 = 30019;
+    pub const IS_DIALOG: i32 = 30174;
 
-    pub const CACHED: [i32; 8] = [
+    pub const CACHED: [i32; 10] = [
         BOUNDING_RECTANGLE,
         PROCESS_ID,
         CONTROL_TYPE,
         NAME,
         IS_ENABLED,
         AUTOMATION_ID,
+        CLASS_NAME,
         HELP_TEXT,
         IS_PASSWORD,
+        IS_DIALOG,
     ];
 }
 
@@ -112,12 +116,15 @@ pub struct UiaElement {
     pub control_type: i32,
     pub name: String,
     pub automation_id: String,
+    pub class_name: String,
     pub help_text: String,
     /// ValuePattern.Value; never read for password fields.
     pub value: Option<String>,
     pub is_enabled: bool,
     /// UIA_IsPasswordPropertyId.
     pub is_password: bool,
+    /// UIA_IsDialogPropertyId (or Win32 `#32770` dialog class).
+    pub is_dialog: bool,
     pub process_id: u32,
     /// BoundingRectangle mapped to frame pixels by the backend.
     pub rect: [i64; 4],
@@ -125,20 +132,127 @@ pub struct UiaElement {
 }
 
 fn non_empty(s: &str) -> Option<String> {
-    (!s.trim().is_empty()).then(|| s.to_string())
+    let trimmed = s.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+/// True when a UIA node is a Windows dialog (UIA `IsDialog` or Win32 `#32770`).
+pub fn is_dialog_element(e: &UiaElement) -> bool {
+    e.is_dialog || e.class_name == "#32770"
+}
+
+/// Sanitize before storing the shared snapshot used by both to_ax and locate.
+/// Outside containers can have visible children, but must not contribute names.
+pub fn scope_snapshot(e: &mut UiaElement, pid: u32, frame: [u32; 2]) -> bool {
+    if e.process_id != pid || e.is_password {
+        return false;
+    }
+    let [x, y, w, h] = e.rect;
+    let cx = x.saturating_add(w / 2);
+    let cy = y.saturating_add(h / 2);
+    if w <= 0 || h <= 0 || !(0..i64::from(frame[0])).contains(&cx) || !(0..i64::from(frame[1])).contains(&cy) {
+        e.name.clear();
+    }
+    e.children.retain_mut(|child| scope_snapshot(child, pid, frame));
+    true
+}
+
+/// Title and visible static text inside a dialog, bounded to `MAX_VALUE_CHARS`.
+/// Never descends into password fields.
+pub fn dialog_summary(e: &UiaElement) -> Option<String> {
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(title) = non_empty(&e.name) {
+        parts.push(title);
+    }
+    fn collect_text(node: &UiaElement, out: &mut Vec<String>, budget: &mut usize) {
+        if node.is_password || *budget == 0 {
+            return;
+        }
+        if node.control_type == control::TEXT
+            && let Some(t) = non_empty(&node.name)
+            && !out.iter().any(|existing| existing == &t)
+        {
+            *budget = budget.saturating_sub(t.chars().count());
+            out.push(t);
+        }
+        for c in &node.children {
+            collect_text(c, out, budget);
+        }
+    }
+    let mut budget = MAX_VALUE_CHARS;
+    for c in &e.children {
+        collect_text(c, &mut parts, &mut budget);
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    Some(clip_value(&parts.join(": ")))
+}
+
+/// Build an `AxFocus` payload from the focused element's properties and ancestor
+/// hints. Returns `None` for password fields or unnamed elements with no named ancestor.
+pub fn to_focus(
+    control_type: i32,
+    name: &str,
+    help_text: &str,
+    ancestor: Option<&str>,
+    dialog_context: Option<&str>,
+    is_password: bool,
+) -> Option<AxFocus> {
+    if is_password {
+        return None;
+    }
+    let title = non_empty(name)
+        .or_else(|| non_empty(help_text))
+        .or_else(|| ancestor.and_then(non_empty))?;
+    Some(AxFocus {
+        role: role(control_type).to_string(),
+        title: clip_value(&title),
+        context: dialog_context.and_then(non_empty).map(|c| clip_value(&c)),
+        after_cmd: None,
+    })
 }
 
 /// `start_time` answers the start time of a pid (GetProcessTimes), so each
 /// node carries the app instance it belongs to and the core can drop nodes
 /// of any other process.
 pub fn to_ax(e: &UiaElement, start_time: &dyn Fn(u32) -> Option<u64>) -> AxNode {
+    to_ax_ctx(e, start_time, None, None)
+}
+
+fn to_ax_ctx(
+    e: &UiaElement,
+    start_time: &dyn Fn(u32) -> Option<u64>,
+    parent_ancestor: Option<&str>,
+    parent_dialog: Option<&str>,
+) -> AxNode {
+    let title = non_empty(&e.name);
+    let help = non_empty(&e.help_text);
+    let own_dialog = if is_dialog_element(e) { dialog_summary(e) } else { None };
+    let active_dialog = own_dialog.as_deref().or(parent_dialog);
+    let ancestor = if title.is_none() && help.is_none() {
+        parent_ancestor.map(str::to_string)
+    } else {
+        None
+    };
+    let trimmed_name = e.name.trim();
+    let own_name = (!trimmed_name.is_empty()).then_some(trimmed_name);
+    let next_ancestor = if e.control_type != control::WINDOW && !is_dialog_element(e) {
+        own_name.or(parent_ancestor)
+    } else {
+        parent_ancestor
+    };
     AxNode {
         role: role(e.control_type).to_string(),
-        title: non_empty(&e.name),
-        label: non_empty(&e.help_text),
+        title,
+        label: None,
         placeholder: None,
         id: non_empty(&e.automation_id),
         value: if e.is_password { None } else { e.value.clone() },
+        help,
+        ancestor,
+        dialog: parent_dialog.map(str::to_string),
+        layer: parent_dialog.map(|_| "dialog".to_string()),
         enabled: e.is_enabled,
         secure: e.is_password,
         owner: start_time(e.process_id).map(|start_time| TargetBinding {
@@ -149,7 +263,10 @@ pub fn to_ax(e: &UiaElement, start_time: &dyn Fn(u32) -> Option<u64>) -> AxNode 
         children: if e.is_password {
             Vec::new()
         } else {
-            e.children.iter().map(|c| to_ax(c, start_time)).collect()
+            e.children
+                .iter()
+                .map(|c| to_ax_ctx(c, start_time, next_ancestor, active_dialog))
+                .collect()
         },
     }
 }
@@ -182,21 +299,37 @@ pub fn locate<'a>(
         el: &AxElement,
         start_time: &dyn Fn(u32) -> Option<u64>,
         target: TargetBinding,
+        parent_dialog: Option<&str>,
     ) -> Option<&'a UiaElement> {
         if e.is_password || start_time(e.process_id) != Some(target.start_time) || e.process_id != target.pid {
             return None;
         }
-        let n = to_ax(
+        let own_dialog = if is_dialog_element(e) { dialog_summary(e) } else { None };
+        let active_dialog = own_dialog.as_deref().or(parent_dialog);
+        let n = to_ax_ctx(
             &UiaElement {
                 children: Vec::new(),
                 ..e.clone()
             },
             start_time,
+            None,
+            parent_dialog,
         );
         let close = |a: i64, b: i64| (a - b).abs() <= 1;
         if n.role == el.role
-            && (n.title.as_ref(), n.label.as_ref(), n.id.as_ref())
-                == (el.title.as_ref(), el.label.as_ref(), el.id.as_ref())
+            && (
+                n.title.as_ref(),
+                n.label.as_ref(),
+                n.help.as_ref(),
+                n.id.as_ref(),
+                n.dialog.as_ref(),
+            ) == (
+                el.title.as_ref(),
+                el.label.as_ref(),
+                el.help.as_ref(),
+                el.id.as_ref(),
+                el.dialog.as_ref(),
+            )
             && close(n.rect[0], el.x)
             && close(n.rect[1], el.y)
             && close(n.rect[2], el.w)
@@ -204,9 +337,11 @@ pub fn locate<'a>(
         {
             return Some(e);
         }
-        e.children.iter().find_map(|c| walk(c, el, start_time, target))
+        e.children
+            .iter()
+            .find_map(|c| walk(c, el, start_time, target, active_dialog))
     }
-    roots.iter().find_map(|r| walk(r, el, start_time, target))
+    roots.iter().find_map(|r| walk(r, el, start_time, target, None))
 }
 
 /// What the backend does through UI Automation for one action.
@@ -534,5 +669,111 @@ mod tests {
         ));
         // Drive mode (background=false) keeps Focus.
         assert_eq!(plan_act(&button, &AxAction::Focus, None, false).unwrap(), UiaAct::Focus);
+    }
+
+    #[test]
+    fn propagates_dialog_help_ancestor_and_rejects_dialog_swap_on_locate() {
+        let me = TargetBinding {
+            pid: 10,
+            start_time: 99,
+        };
+        let start = |pid: u32| (pid == 10).then_some(99);
+        let mk = |control_type, name: &str, rect| UiaElement {
+            control_type,
+            name: name.into(),
+            is_enabled: true,
+            process_id: 10,
+            rect,
+            ..Default::default()
+        };
+        let mut icon_btn = mk(control::BUTTON, "", [120, 80, 24, 24]);
+        icon_btn.help_text = "Move to Trash".into();
+        let unnamed_btn = mk(control::BUTTON, "", [150, 80, 24, 24]);
+        let mut group = mk(50026, "Delete actions", [110, 70, 90, 40]);
+        group.children = vec![icon_btn, unnamed_btn];
+
+        let mut ok_btn = mk(control::BUTTON, "OK", [20, 80, 60, 24]);
+        ok_btn.handle = 7;
+        let mut pw = mk(control::TEXT, "Secret password text", [20, 50, 200, 16]);
+        pw.is_password = true;
+        let mut dialog = mk(control::WINDOW, "Confirm Delete", [0, 0, 300, 150]);
+        dialog.class_name = "#32770".into();
+        dialog.children = vec![
+            mk(control::TEXT, "Delete report.pdf permanently?", [20, 30, 240, 20]),
+            pw,
+            ok_btn,
+            group,
+        ];
+
+        let (table, _) = element_table(&[to_ax(&dialog, &start)], me, [300, 150]);
+        let ok = table.iter().find(|e| e.title.as_deref() == Some("OK")).unwrap();
+        assert_eq!(
+            ok.dialog.as_deref(),
+            Some("Confirm Delete: Delete report.pdf permanently?")
+        );
+        assert_eq!(ok.layer.as_deref(), Some("dialog"));
+        assert!(!ok.dialog.as_deref().unwrap().contains("Secret password"));
+
+        let trash = table
+            .iter()
+            .find(|e| e.help.as_deref() == Some("Move to Trash"))
+            .unwrap();
+        assert_eq!(trash.ancestor, None);
+        let inherited = table
+            .iter()
+            .find(|e| e.title.is_none() && e.help.is_none() && e.role == "button")
+            .unwrap();
+        assert_eq!(inherited.ancestor.as_deref(), Some("Delete actions"));
+
+        assert_eq!(locate(std::slice::from_ref(&dialog), ok, &start, me).unwrap().handle, 7);
+        let mut swapped = ok.clone();
+        swapped.dialog = Some("Confirm Delete: Delete everything?".into());
+        assert!(locate(std::slice::from_ref(&dialog), &swapped, &start, me).is_none());
+    }
+
+    #[test]
+    fn scoped_dialog_excludes_foreign_subtrees_and_hidden_names_before_lookup() {
+        let me = TargetBinding {
+            pid: 10,
+            start_time: 99,
+        };
+        let start = |_| Some(99);
+        let node = |control_type, name: &str| UiaElement {
+            control_type,
+            process_id: 10,
+            name: name.into(),
+            rect: [1, 1, 20, 20],
+            is_enabled: true,
+            ..Default::default()
+        };
+        let mut dialog = node(control::WINDOW, "Confirm");
+        dialog.is_dialog = true;
+        let mut foreign = node(control::TEXT, "foreign");
+        foreign.process_id = 11;
+        foreign.children.push(node(control::TEXT, "embedded"));
+        let mut hidden = node(control::TEXT, "hidden");
+        hidden.rect[0] = 500;
+        hidden.children.push(node(control::BUTTON, ""));
+        dialog.children = vec![foreign, hidden];
+        assert!(scope_snapshot(&mut dialog, me.pid, [100, 100]));
+        let (table, _) = element_table(&[to_ax(&dialog, &start)], me, [100, 100]);
+        let button = table.iter().find(|e| e.role == "button").unwrap();
+        assert_eq!(button.dialog.as_deref(), Some("Confirm"));
+        assert!(button.ancestor.is_none());
+        assert!(locate(&[dialog], button, &start, me).is_some());
+    }
+
+    #[test]
+    fn to_focus_handles_dialog_ancestor_and_password_fields() {
+        let f = to_focus(control::BUTTON, "OK", "", None, Some("Delete report.pdf?"), false).unwrap();
+        assert_eq!(f.role, "button");
+        assert_eq!(f.title, "OK");
+        assert_eq!(f.context.as_deref(), Some("Delete report.pdf?"));
+
+        let fallback = to_focus(control::BUTTON, "", "", Some("Send toolbar"), None, false).unwrap();
+        assert_eq!(fallback.title, "Send toolbar");
+
+        assert!(to_focus(control::EDIT, "Password", "", None, None, true).is_none());
+        assert!(to_focus(control::BUTTON, "", "", None, None, false).is_none());
     }
 }

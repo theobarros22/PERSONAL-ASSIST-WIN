@@ -158,8 +158,9 @@ pub fn mode_label(mode: Mode) -> &'static str {
     }
 }
 
-/// The command line of one request's process.
-pub fn run_args(t: &TrayArgs, wav: &Path) -> Vec<String> {
+/// The command line of one request's process. Audio is piped on stdin
+/// (`--voice-file -`) so raw speech never touches disk.
+pub fn run_args(t: &TrayArgs) -> Vec<String> {
     vec![
         "--brain".into(),
         t.brain.clone(),
@@ -168,7 +169,7 @@ pub fn run_args(t: &TrayArgs, wav: &Path) -> Vec<String> {
         "--seconds".into(),
         RUN_SECONDS.to_string(),
         "--voice-file".into(),
-        wav.to_string_lossy().into_owned(),
+        "-".into(),
     ]
 }
 
@@ -309,9 +310,9 @@ mod tests {
             mode: Mode::Background,
             provider: None,
         };
-        let a = run_args(&t, Path::new("C:/tmp/r.wav"));
+        let a = run_args(&t);
         let parsed = freefall_client_core::runner::parse_args(&a).unwrap();
-        assert_eq!(parsed.voice_file.as_deref(), Some("C:/tmp/r.wav"));
+        assert_eq!(parsed.voice_file.as_deref(), Some("-"));
         assert_eq!((parsed.mode, parsed.seconds), (Mode::Background, RUN_SECONDS));
     }
 

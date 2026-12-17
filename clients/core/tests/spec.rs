@@ -161,12 +161,22 @@ fn client_payloads_fit_the_spec() {
             frontmost_app: None,
             pointer: Point { x: 1.0, y: 2.0 },
             drive_consent: Some(false),
+            ax_focus: Some(AxFocus {
+                role: "button".into(),
+                title: "OK".into(),
+                context: Some("Delete file?".into()),
+                after_cmd: Some("c_1".into()),
+            }),
         },
     );
     let me = TargetBinding { pid: 1, start_time: 2 };
     let node = AxNode {
         role: "button".into(),
         title: Some("Go".into()),
+        help: Some("Move to Trash".into()),
+        ancestor: Some("Toolbar".into()),
+        dialog: Some("Delete file?".into()),
+        layer: Some("dialog".into()),
         enabled: false,
         owner: Some(me),
         rect: [1, 1, 4, 4],

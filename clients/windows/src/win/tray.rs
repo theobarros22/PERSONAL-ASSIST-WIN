@@ -7,12 +7,13 @@
 //! `freefall-windows --voice-file` process.
 
 use std::cell::RefCell;
+use std::io::Write;
 use std::net::{SocketAddr, TcpStream};
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -420,20 +421,12 @@ fn finish_now(app: &mut App, text: &str) {
     icon(app, NIM_MODIFY, Some(text));
 }
 
-/// Write the recording to a temporary WAV and run it as one request in its
-/// own process; WM_DONE brings back the summary.
+/// Pipe the recording in memory to one request process (never written to disk);
+/// WM_DONE brings back the summary.
 fn send(app: &mut App, pcm: Vec<u8>) {
-    static SERIAL: AtomicU32 = AtomicU32::new(0);
-    let wav = std::env::temp_dir().join(format!(
-        "freefall-{}-{}.wav",
-        std::process::id(),
-        SERIAL.fetch_add(1, Ordering::SeqCst)
-    ));
-    if let Err(e) = std::fs::write(&wav, audio::write_wav(&pcm)) {
-        return finish_now(app, &format!("could not save the recording: {e}"));
-    }
+    let wav_bytes = audio::write_wav(&pcm);
     let exe = app.exe.clone();
-    let args = tray::run_args(&app.args, &wav);
+    let args = tray::run_args(&app.args);
     // Only a brain this tray started knows the token.
     let owner = app.owner_token.clone();
     let done = app.done.clone();
@@ -445,9 +438,16 @@ fn send(app: &mut App, pcm: Vec<u8>) {
         let out = cmd
             .args(&args)
             .creation_flags(CREATE_NO_WINDOW)
-            .stdin(Stdio::null())
-            .output();
-        let _ = std::fs::remove_file(&wav);
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .and_then(|mut child| {
+                if let Some(mut stdin) = child.stdin.take() {
+                    let _ = stdin.write_all(&wav_bytes);
+                }
+                child.wait_with_output()
+            });
         let text = match out {
             Ok(o) => tray::summary(
                 &String::from_utf8_lossy(&o.stdout),
