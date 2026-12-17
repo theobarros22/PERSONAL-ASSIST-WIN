@@ -1202,3 +1202,35 @@ fn origin_counts_captures_not_transmissions_or_pixel_changes() {
         assert_eq!(meta.get("captured").is_none(), reused);
     }
 }
+
+// Copyright (c) 2026 Freefall contributors
+// SPDX-License-Identifier: MIT
+#[test]
+fn p08_recipient_change_at_same_position_rejects_old_table_reference() {
+    let (mut c, mut brain, h) = session(Mode::Background, true);
+    let rect = [600, 300, 80, 30];
+    h.tree.borrow_mut().push(button("Send message to Alex Example", rect, true));
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    let table = brain.expect("ax.elements");
+    assert_eq!(table["elements"][0]["title"], json!("Send message to Alex Example"));
+
+    h.tree.borrow_mut()[0] = button("Send message to Sam Example", rect, true);
+    assert!(c.capture_once().unwrap());
+    brain.expect("media");
+    brain.expect("media.frame.meta");
+    let updated = brain.expect("ax.elements");
+    assert_ne!(updated["table"], table["table"]);
+    let result = command(
+        &mut brain,
+        &mut c,
+        json!([{
+            "cmd_id": "c1", "line": "press #1", "frame_seq": 1, "mode": "background",
+            "element": {"table": table["table"], "n": 1}
+        }]),
+    );
+    assert_eq!(result[0]["error"], json!("stale_target"));
+    assert!(h.acted.borrow().is_empty());
+    assert!(h.posted.borrow().is_empty());
+}
