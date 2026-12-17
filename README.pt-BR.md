@@ -1,25 +1,41 @@
-![Skydiver for Windows (x64). Sua voz, sua tela, no seu ritmo.](docs/identidade/capa.svg)
+<p align="center">
+  <img src="docs/identidade/skydiver-capa-pt-br.jpg" alt="Skydiver for Windows (x64). Sua voz, sua tela, no seu ritmo." width="100%">
+</p>
 
-[English](README.md) · **Português (Brasil)**
+<p align="center">
+  <a href="README.md">English</a> · <strong>Português (Brasil)</strong>
+</p>
 
-# Skydiver for Windows
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-x64-0EA5E9?style=for-the-badge&logo=windows&logoColor=white" alt="Windows x64">
+  <img src="https://img.shields.io/badge/Cliente-Rust%201.98-F97316?style=for-the-badge&logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/Motor-Python%203.13-38BDF8?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Licen%C3%A7a-MIT-4EF2D2?style=for-the-badge" alt="Licença MIT"></a>
+  <a href="CONTRIBUTING.pt-BR.md"><img src="https://img.shields.io/badge/Contribui%C3%A7%C3%B5es-Bem--vindas-FBBF24?style=for-the-badge" alt="Contribuições bem-vindas"></a>
+</p>
 
-**Ouça um texto enquanto estuda, faça uma pergunta por voz ou peça orientação sobre uma janela do Windows.** Você pode usar o leitor sozinho ou abrir o assistente pela bandeja do sistema.
+# <img src="docs/identidade/skydiver-for-windows.svg" alt="" width="34" align="absmiddle"> Skydiver for Windows
 
-[Experimentar a leitura](#experimente-a-leitura) · [Testar sem controlar o computador](#testar-sem-controlar-o-computador) · [Ver o plano](docs/WINDOWS.pt-BR.md) · [Contribuir](CONTRIBUTING.pt-BR.md)
+**Ouça um texto offline enquanto estuda, faça uma pergunta por voz ou receba orientação visual em qualquer janela do Windows — sempre com permissão explícita e parada imediata em `Esc × 2`.** Use o Leitor Inteligente de forma independente ou abra o assistente completo pela bandeja do sistema.
 
-> **Windows x64 · Em desenvolvimento.** O projeto está em validação. Mantenha sua instalação de uso diário separada.
+[4 Modos](#o-que-você-pode-fazer) · [Experimentar a leitura](#experimente-a-leitura) · [Como funciona](#como-o-assistente-funciona) · [Testar sem controlar o computador](#testar-sem-controlar-o-computador) · [Ver o plano](docs/WINDOWS.pt-BR.md) · [Contribuir](CONTRIBUTING.pt-BR.md)
+
+> **Windows x64 · Em desenvolvimento ativo.** Mantenha sua instalação de uso diário separada.
 
 ## O que você pode fazer
+
+<p align="center">
+  <img src="docs/identidade/skydiver-demo-modes-pt-br.jpg" alt="Quatro modos do skydiver-for-windows: Leitor Inteligente (Offline), Assistente de Voz na Bandeja, Modo Guide (Overlay na Tela) e Modo Drive com Permissão." width="100%">
+</p>
 
 Para testar voz, tela e controle, comece pelo [guia de configuração da bandeja e do provedor](clients/windows/README.pt-BR.md). O modo de orientação (`guide`) serve para pedir instruções. O modo Drive permite agir com sua autorização. Se manter um atalho pressionado for difícil, o cliente de linha de comando aceita pedidos escritos com `--text`. Para ouvir um texto, basta o leitor.
 
 | Recurso | Experimente | O que vale saber |
 | --- | --- | --- |
-| <img src="docs/identidade/leitura.svg" alt="" width="32"> **Leitura** | Cole um texto, escolha uma voz e acompanhe a frase destacada. | O leitor usa vozes instaladas no Windows. Funciona sem internet, conta ou chave de API. |
-| <img src="docs/identidade/voz.svg" alt="" width="32"> **Voz** | Com a bandeja configurada, segure **Ctrl + Espaço**, fale e solte para enviar. | O microfone e a transcrição precisam estar configurados. O provedor pode cobrar pelo uso. |
-| <img src="docs/identidade/tela.svg" alt="" width="32"> **Tela** | No modo de orientação, pergunte onde fica um comando em uma janela de teste. | Confira o que será compartilhado. Use conteúdo fictício ao experimentar. |
-| <img src="docs/identidade/controle.svg" alt="" width="32"> **Controle** | Ao receber um pedido de permissão, confira o resumo e decida se quer prosseguir. | O modo Drive pede autorização para usar mouse e teclado. Pressione **Esc duas vezes** para interromper a sessão. |
+| <img src="docs/identidade/leitura.svg" alt="" width="32"> **Leitura** | Cole um texto, escolha uma voz e acompanhe a frase destacada. | O leitor usa vozes instaladas no Windows. Funciona **100% offline**, sem conta ou chave de API. |
+| <img src="docs/identidade/voz.svg" alt="" width="32"> **Voz** | Com a bandeja configurada, segure **Ctrl + Espaço**, fale e solte para enviar. | Áudio enviado em memória (sem WAV temporário em disco). Requer microfone e transcrição configurados. |
+| <img src="docs/identidade/tela.svg" alt="" width="32"> **Tela (Guide)** | No modo de orientação, pergunte onde fica um comando em uma janela de teste. | Destaca elementos visuais sem assumir seu mouse. Confira o que será compartilhado e use conteúdo fictício. |
+| <img src="docs/identidade/controle.svg" alt="" width="32"> **Controle (Drive)** | Ao receber um cartão de permissão, confira o resumo e decida se quer prosseguir. | O modo Drive pede autorização explícita antes de agir. Pressione **Esc duas vezes** para parar na hora. |
 
 ## Experimente a leitura
 
@@ -37,9 +53,31 @@ A primeira versão lê **texto colado**. A extração automática de páginas e 
 
 ## Como o assistente funciona
 
-O [cliente Windows em Rust](clients/windows/README.pt-BR.md) cuida da bandeja, do microfone, da captura e das permissões. Ele conversa pelo [canal de sessão local](protocol/README.pt-BR.md) com o motor Python no mesmo PC. O motor interpreta o pedido e devolve orientações ou ações ao cliente.
+<p align="center">
+  <img src="docs/identidade/skydiver-infographic-architecture-pt-br.jpg" alt="Como o skydiver-for-windows funciona: 01 Voz ou Texto, 02 Cliente Windows Rust, 03 Motor Python e Travas, 04 Permissão e Esc x 2." width="100%">
+</p>
+
+O [cliente Windows em Rust](clients/windows/README.pt-BR.md) cuida da bandeja, do microfone, da árvore nativa UI Automation, da captura em Modo Privado e dos cartões de permissão. Ele conversa pelo [canal de sessão local](protocol/README.pt-BR.md) com o motor Python no mesmo PC, que interpreta o pedido, passa pelas travas de segurança contra prompt injection e devolve orientações ou ações controladas ao cliente.
 
 **Privacidade.** A conexão local entre cliente e motor não garante que todo o processamento aconteça no PC. Conforme o modo e o provedor, áudio, texto ou imagens podem sair da máquina. Antes de usar o assistente, confira o provedor e as janelas que podem ser vistas. Para ouvir um texto sem esse fluxo, abra apenas o leitor. Os registros locais de sessão vêm desligados e, quando ligados, omitem o texto; veja [registros locais](docs/REGISTROS-LOCAIS.pt-BR.md).
+
+<details>
+<summary><strong>Explorar guias visuais detalhados: Modo Privado · Defesa contra Prompt Injection · Leitor Offline · Trilhas para Colaboradores</strong></summary>
+
+<p align="center">
+  <img src="docs/identidade/x-thread/slide-01-private-mode-pt-br.jpg" alt="Modo Privado: 1 Janela, Zero Vazamento" width="100%">
+</p>
+<p align="center">
+  <img src="docs/identidade/x-thread/slide-02-prompt-injection-pt-br.jpg" alt="Páginas Maliciosas Não Clicam Por Você — Defesa contra Prompt Injection e Permissão Humana" width="100%">
+</p>
+<p align="center">
+  <img src="docs/identidade/x-thread/slide-03-offline-reader-pt-br.jpg" alt="Estude e Ouça Sem Depender da Nuvem — Leitor Inteligente Offline" width="100%">
+</p>
+<p align="center">
+  <img src="docs/identidade/x-thread/slide-04-contributors-pt-br.jpg" alt="Rust + Python · CI Real no Windows — Feito para Colaboradores" width="100%">
+</p>
+
+</details>
 
 ## Ajude a construir
 

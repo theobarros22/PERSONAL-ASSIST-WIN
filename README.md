@@ -1,23 +1,39 @@
-![Skydiver for Windows (x64). Your voice, your screen, your pace.](docs/identidade/cover.svg)
+<p align="center">
+  <img src="docs/identidade/skydiver-cover-en.jpg" alt="Skydiver for Windows (x64). Your voice, your screen, your pace." width="100%">
+</p>
 
-**English** · [Português (Brasil)](README.pt-BR.md)
+<p align="center">
+  <strong>English</strong> · <a href="README.pt-BR.md">Português (Brasil)</a>
+</p>
 
-# Skydiver for Windows
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-x64-0EA5E9?style=for-the-badge&logo=windows&logoColor=white" alt="Windows x64">
+  <img src="https://img.shields.io/badge/Client-Rust%201.98-F97316?style=for-the-badge&logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/Engine-Python%203.13-38BDF8?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4EF2D2?style=for-the-badge" alt="MIT License"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Contributors-Welcome-FBBF24?style=for-the-badge" alt="Contributors Welcome"></a>
+</p>
 
-**Listen to a lesson, ask a question by voice, or get help finding a command in a Windows app.** Open the reader on its own, or use the assistant from the system tray.
+# <img src="docs/identidade/skydiver-for-windows.svg" alt="" width="34" align="absmiddle"> Skydiver for Windows
 
-[Try the reader](#try-the-reader) · [Test without controlling the desktop](#test-without-controlling-the-desktop) · [Roadmap](docs/WINDOWS.md) · [Contribute](CONTRIBUTING.md)
+**Listen to a lesson offline, ask a question by voice, or get guided help inside any Windows app — always with explicit permission and an `Esc × 2` instant stop.** Open the standalone Intelligent Reader on its own, or run the full voice & screen assistant from the Windows system tray.
 
-> **Windows x64 · In development.** Keep this build separate from your everyday installation.
+[4 Modes](#what-can-i-do) · [Try the reader](#try-the-reader) · [How it works](#how-it-works) · [Test without desktop control](#test-without-controlling-the-desktop) · [Roadmap](docs/WINDOWS.md) · [Contribute](CONTRIBUTING.md)
+
+> **Windows x64 · Active Development.** Keep this build separate from your everyday installation.
 
 ## What can I do?
 
+<p align="center">
+  <img src="docs/identidade/skydiver-demo-modes.jpg" alt="Four Modes of skydiver-for-windows: Intelligent Reader (Offline), Voice Tray Assistant, Guide Mode (Screen Overlay), and Drive Mode + Safety Consent." width="100%">
+</p>
+
 | Feature | Try it | Good to know |
 | --- | --- | --- |
-| <img src="docs/identidade/leitura.svg" alt="" width="32"> **Read aloud** | Paste a passage, choose a voice and follow the highlighted sentence. | The reader uses installed Windows voices. It works without an internet connection, account or API key. |
-| <img src="docs/identidade/voz.svg" alt="" width="32"> **Voice** | With the tray app configured, hold **Ctrl + Space**, speak and release to send. | You need a microphone and transcription. Your provider may charge for usage. |
-| <img src="docs/identidade/tela.svg" alt="" width="32"> **Screen** | In Guide mode, ask where to find a command in a test window. | Check which windows are in scope. Use sample content when experimenting. |
-| <img src="docs/identidade/controle.svg" alt="" width="32"> **Control** | Read each permission request before deciding whether to proceed. | Drive asks for permission to use your mouse and keyboard. Press **Esc twice** to stop the session. |
+| <img src="docs/identidade/leitura.svg" alt="" width="32"> **Read aloud** | Paste a passage, choose a voice and follow the highlighted sentence. | The reader uses installed Windows voices. It works **100% offline** without an account or API key. |
+| <img src="docs/identidade/voz.svg" alt="" width="32"> **Voice** | With the tray app configured, hold **Ctrl + Space**, speak and release to send. | Audio is piped in memory (no temp WAV files). Requires a microphone and transcription provider. |
+| <img src="docs/identidade/tela.svg" alt="" width="32"> **Screen (Guide)** | In Guide mode, ask where to find a command in a test window. | Highlights UI targets with an overlay without taking over your mouse. Use sample content when experimenting. |
+| <img src="docs/identidade/controle.svg" alt="" width="32"> **Control (Drive)** | Read each permission card before deciding whether to proceed. | Drive asks explicit permission before acting on mouse/keyboard. Press **Esc twice** anytime for an instant stop. |
 
 For voice, screen guidance and control, start with the [tray and provider setup guide](clients/windows/README.md). Use `guide` to ask for directions. Drive can act with your permission. If holding down a shortcut is difficult, the command-line client also accepts written requests via `--text`.
 
@@ -37,9 +53,31 @@ The current reader works with **pasted text**. Automatic extraction from web pag
 
 ## How it works
 
-The [Rust client](clients/windows/README.md) handles the system tray, microphone, capture and permission prompts. It communicates with the Python engine on the same PC through a [local session](protocol/README.md). The engine interprets requests and returns guidance or actions to the client.
+<p align="center">
+  <img src="docs/identidade/skydiver-infographic-architecture.jpg" alt="How skydiver-for-windows Works: 01 Voice or Text, 02 Rust Windows Client, 03 Python Engine & Gate, 04 Consent & Esc x 2." width="100%">
+</p>
+
+The [Rust client](clients/windows/README.md) handles the system tray, microphone, native UI Automation, Private Mode window capture, and permission prompts. It communicates with the Python engine on the same PC through a [local session](protocol/README.md). The engine interprets requests, runs safety gates against prompt injection, and returns guidance or gated actions to the client.
 
 **Privacy.** Depending on the mode and provider, audio, text or screen images may leave your PC. Check the provider and which windows are visible before using the assistant. To listen to a passage without using this pipeline, open the standalone reader. Local session logs are off by default and redacted when on; see [local session logs](docs/REGISTROS-LOCAIS.md).
+
+<details>
+<summary><strong>Explore visual deep dives: Private Mode · Prompt-Injection Defense · Offline Reader · Contributor Tracks</strong></summary>
+
+<p align="center">
+  <img src="docs/identidade/x-thread/slide-01-private-mode-en.jpg" alt="Private Mode: 1 Window, Zero Leaks" width="100%">
+</p>
+<p align="center">
+  <img src="docs/identidade/x-thread/slide-02-prompt-injection-en.jpg" alt="Malicious Pages Can't Click For You — Prompt Injection Defense & Human Consent" width="100%">
+</p>
+<p align="center">
+  <img src="docs/identidade/x-thread/slide-03-offline-reader-en.jpg" alt="Study & Listen Without the Cloud — Intelligent Reader Offline" width="100%">
+</p>
+<p align="center">
+  <img src="docs/identidade/x-thread/slide-04-contributors-en.jpg" alt="Rust + Python · Real Windows CI — Built for Contributors" width="100%">
+</p>
+
+</details>
 
 ## Help shape the project
 

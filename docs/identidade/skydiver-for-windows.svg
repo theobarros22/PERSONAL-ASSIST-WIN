@@ -1,7 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
-<title>Skydiver for Windows</title>
-<defs><linearGradient id="plate" x2="1" y2="1"><stop stop-color="#06415A"/><stop offset="1" stop-color="#071D35"/></linearGradient><linearGradient id="ink" x2="1" y2="1"><stop stop-color="#97FFE6"/><stop offset="1" stop-color="#20D9DA"/></linearGradient></defs>
-<rect x="2" y="2" width="124" height="124" rx="33" fill="url(#plate)" stroke="#13738C" stroke-width="3"/>
-<path fill="url(#ink)" fill-rule="evenodd" d="M26 108V41Q26 21 46 21H72A34 34 0 0 1 72 89H48ZM43 72H72A17 17 0 0 0 72 38H49Q43 38 43 44Z"/>
-<path d="M54 52v8m11-13v17m11-12v7" fill="none" stroke="#F2FEFF" stroke-width="6" stroke-linecap="round"/>
+  <title>skydiver-for-windows</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#071B34"/>
+      <stop offset="100%" stop-color="#0D2C4D"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#4EF2D2"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="canopy" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5CFAD9"/>
+      <stop offset="52%" stop-color="#2AD8E4"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4EF2D2"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#bg)" stroke="url(#rim)" stroke-width="3.5"/>
+  <!-- Parachute canopy -->
+  <path d="M25 51C32 30 47 22 64 22C81 22 96 30 103 51C96 47 89 47 83 51C77 45 71 42 64 42C57 42 51 45 45 51C39 47 32 47 25 51Z" fill="url(#canopy)"/>
+  <!-- Inner canopy depth fold -->
+  <path d="M47 45C51 31 57 25 64 25C71 25 77 31 81 45C75 41 70 39 64 39C58 39 53 41 47 45Z" fill="#1D8FE1" opacity="0.55"/>
+  <!-- Three voice waveform bars -->
+  <rect x="53" y="49" width="4.8" height="14" rx="2.4" fill="#67FCE0"/>
+  <rect x="61.6" y="43" width="4.8" height="25" rx="2.4" fill="#67FCE0"/>
+  <rect x="70.2" y="49" width="4.8" height="14" rx="2.4" fill="#67FCE0"/>
+  <!-- Shroud lines curving seamlessly into stylized S -->
+  <path d="M28 50L50 72M100 50L78 72" fill="none" stroke="url(#ribbon)" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M78 72H56C47 72 47 85 56 85H69C79 85 79 101 67 101H43" fill="none" stroke="url(#ribbon)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Warm amber precision pointer spark -->
+  <path d="M90 89L92.6 94.4L98 97L92.6 99.6L90 105L87.4 99.6L82 97L87.4 94.4Z" fill="#FBBF24"/>
 </svg>
