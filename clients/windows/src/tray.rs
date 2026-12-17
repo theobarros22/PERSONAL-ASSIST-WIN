@@ -233,6 +233,27 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Maximum bytes preserved when rotating `brain.log` to `brain.log.1` on start.
+pub const MAX_BRAIN_LOG_BYTES: u64 = 2 * 1024 * 1024;
+
+/// Rotate an existing `brain.log` to `brain.log.1` before starting a new brain
+/// process, dropping oversized logs so disk usage stays bounded.
+pub fn rotate_log(path: &Path, max_bytes: u64) {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return;
+    };
+    if !meta.is_file() || meta.len() == 0 {
+        return;
+    }
+    let backup = path.with_extension("log.1");
+    let _ = std::fs::remove_file(&backup);
+    if meta.len() <= max_bytes {
+        let _ = std::fs::rename(path, &backup);
+    } else {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 /// The brain's command line on `port` (after the Python executable).
 pub fn brain_args(port: u16) -> Vec<String> {
     ["-B", "-m", "freefall.cli", "serve", "--port"]
@@ -345,6 +366,27 @@ mod tests {
     fn hex_is_two_lowercase_digits_per_byte() {
         assert_eq!(hex(&[0, 0xab, 0x0f]), "00ab0f");
         assert_eq!(hex(&[7; 32]).len(), 64);
+    }
+
+    #[test]
+    fn rotate_log_keeps_small_backup_and_drops_oversized() {
+        let dir = std::env::temp_dir().join(format!("freefall-rotate-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("brain.log");
+        let bak = dir.join("brain.log.1");
+
+        std::fs::write(&log, "first crash").unwrap();
+        rotate_log(&log, 64);
+        assert!(!log.exists());
+        assert_eq!(std::fs::read_to_string(&bak).unwrap(), "first crash");
+
+        std::fs::write(&log, "x".repeat(128)).unwrap();
+        rotate_log(&log, 64);
+        assert!(!log.exists());
+        assert!(!bak.exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -241,7 +241,9 @@ fn start_brain(app: &mut App) -> Option<String> {
     };
     let log_dir = app_dir();
     let _ = std::fs::create_dir_all(&log_dir);
-    let log = std::fs::File::create(log_dir.join("brain.log")).ok();
+    let log_path = log_dir.join("brain.log");
+    tray::rotate_log(&log_path, tray::MAX_BRAIN_LOG_BYTES);
+    let log = std::fs::File::create(&log_path).ok();
     let (out, err) = match log
         .as_ref()
         .and_then(|f| f.try_clone().ok().map(|g| (f.try_clone().ok(), g)))

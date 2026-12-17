@@ -416,6 +416,46 @@ impl<T: Transport> Client<T> {
                     },
                 )?;
             }
+            BrainEvent::SafetyStarted(ev) => {
+                if let (Some(target), Some(seq)) = (ev.target, ev.frame_seq)
+                    && target.x.is_finite()
+                    && target.y.is_finite()
+                    && let Some((_, m)) = self.frames.iter().find(|(s, _)| *s == seq)
+                    && let Ok((x, y)) = m.to_global(target.x.round() as i64, target.y.round() as i64)
+                    && let Some(ui) = self.consent.as_mut()
+                {
+                    ui.acting(&[crate::plan::PlannedEvent::MouseMove { x, y }]);
+                }
+            }
+            BrainEvent::SafetyFinished(ev) => {
+                if ev.withdrawn == Some(true) || ev.outcome.as_deref() == Some("block") {
+                    let detail = ev.reason.as_deref().or(ev.outcome.as_deref()).unwrap_or("withdrawn");
+                    self.log.push(format!("safety {}: {detail}", ev.cmd_id));
+                    if let Some(ui) = self.consent.as_mut() {
+                        ui.status("thinking", "");
+                    }
+                }
+            }
+            BrainEvent::InkDraw(ink) => {
+                if self.marks.is_some()
+                    && let Some(line) = ink_to_draw_line(ink)
+                    && let Ok(Line::Draw(spec)) = lines::parse(&line)
+                {
+                    let seq = self.frames.back().map(|(s, _)| *s);
+                    let synthetic = WireCommand {
+                        cmd_id: String::new(),
+                        line,
+                        seq,
+                        frame_seq: seq,
+                        mode: Some(self.cfg.mode),
+                        target: None,
+                        element: None,
+                    };
+                    if let Err(err) = self.draw(&synthetic, &spec) {
+                        self.log.push(format!("ink.draw skipped: {err}"));
+                    }
+                }
+            }
             BrainEvent::TaskUpdated(_) | BrainEvent::Other(_) => {}
         }
         Ok(())
@@ -927,6 +967,38 @@ fn frame_rect(m: &Mapping, r: [i64; 4]) -> draw::Rect {
     ]
 }
 
+/// Translate a legacy `ink.draw` event into a canonical `draw` grammar line so
+/// it goes through the same parser, placement and password-field checks.
+fn ink_to_draw_line(ink: &InkDraw) -> Option<String> {
+    let i = |k: &str| ink.params.get(k).and_then(|v| v.as_f64()).map(|n| n.round() as i64);
+    let color = ink
+        .color
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '#'))
+        .map(|c| format!(" color={c}"))
+        .unwrap_or_default();
+    match ink.shape.as_str() {
+        "clear" => Some("clear".into()),
+        "rect" => Some(format!("box {} {} {} {}{color}", i("x")?, i("y")?, i("w")?, i("h")?)),
+        "circle" => Some(format!("circle {} {} {}{color}", i("x")?, i("y")?, i("r")?)),
+        "line" | "arrow" => Some(format!(
+            "{} {} {} {} {}{color}",
+            ink.shape,
+            i("x1")?,
+            i("y1")?,
+            i("x2")?,
+            i("y2")?
+        )),
+        "text" => {
+            let text = ink.params.get("text")?.as_str()?;
+            let escaped = text.replace('\\', "\\\\").replace('"', "\\\"");
+            Some(format!("text {} {} \"{escaped}\"{color}", i("x")?, i("y")?))
+        }
+        _ => None,
+    }
+}
+
 #[derive(Debug, Default)]
 struct CaptureHistory {
     generation: u32,
@@ -967,5 +1039,36 @@ mod capture_history_tests {
         let mut h = CaptureHistory { generation: u32::MAX };
         assert_eq!(h.record(false), None);
         assert_eq!(h.record(true), Some(u32::MAX));
+    }
+
+    #[test]
+    fn ink_draw_translates_valid_shapes_and_rejects_bad_ones() {
+        use super::{InkDraw, Line, ink_to_draw_line, json, lines};
+
+        let rect = InkDraw {
+            shape: "rect".into(),
+            params: json!({"x": 10, "y": 20, "w": 40, "h": 30}),
+            color: Some("#4285ff".into()),
+            ttl_ms: Some(1200),
+        };
+        let line = ink_to_draw_line(&rect).unwrap();
+        assert_eq!(line, "box 10 20 40 30 color=#4285ff");
+        assert!(matches!(lines::parse(&line), Ok(Line::Draw(_))));
+
+        let clear = InkDraw {
+            shape: "clear".into(),
+            params: json!({}),
+            color: None,
+            ttl_ms: None,
+        };
+        assert_eq!(ink_to_draw_line(&clear).as_deref(), Some("clear"));
+
+        let bad = InkDraw {
+            shape: "rect".into(),
+            params: json!({"x": 10}),
+            color: None,
+            ttl_ms: None,
+        };
+        assert!(ink_to_draw_line(&bad).is_none());
     }
 }
