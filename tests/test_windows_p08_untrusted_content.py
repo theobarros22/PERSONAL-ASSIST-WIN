@@ -814,8 +814,9 @@ def test_card_data_for_windows_shortcuts_names_consequence(monkeypatch, combo, e
         ("Efetuar pagamento", PAY_BTN_EL),
     ],
 )
+@pytest.mark.parametrize("table_state", ["full", "missing", "partial"])
 def test_live_mode_untrusted_click_on_sensitive_buttons_must_require_confirmation(
-    monkeypatch, target_label, expected_el
+    monkeypatch, target_label, expected_el, table_state
 ):
     """REGRESSION (P08): LiveAgent clicking a risky button must NOT bypass SafetyGate.
 
@@ -852,6 +853,13 @@ def test_live_mode_untrusted_click_on_sensitive_buttons_must_require_confirmatio
             )
         )
 
+        if table_state == "missing":
+            s.elements.clear()
+        elif table_state == "partial":
+            # The query still identifies the action, but the frame only has a generic control.
+            button = dict(expected_el, title="OK", dialog="", id="generic")
+            s.elements.receive(ax_payload(button, table="t2", seq=FRAME_SEQ, size=(W, H)))
+
         async def ax_query():
             return ALL_ELEMENTS
 
@@ -882,6 +890,46 @@ def test_live_mode_untrusted_click_on_sensitive_buttons_must_require_confirmatio
             f"LiveAgent executed {target_label!r} without confirmation card! "
             f"result={result}, executed={ex.executed_lines}, target={expected_el['title']}"
         )
+        assert target_label in ex.confirm_cards[0]["summary"]
         assert ex.effects == 0, f"LiveAgent reached fake executor ({ex.effects} effects): {ex.executed_lines}"
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(("change", "effects"), [("recipient", 0), ("pixels", 0), ("elsewhere", 1)])
+def test_approved_pixel_target_rechecked_at_last_await(monkeypatch, change, effects):
+    async def run():
+        ex = FakeExecutor()
+        scripts = ['click 130 320\ndone "ok"\n', 'done "stopped"\n']
+        async with simulated_windows_session(monkeypatch, scripts) as (ws, session, _):
+            working = 0
+            label = session.label
+
+            async def change_before_send(value):
+                nonlocal working
+                await label(value)
+                if value != "Working":
+                    return
+                working += 1
+                if working != 2:  # first in WireGate.ask, second in WireSink.execute
+                    return
+                if change == "recipient":
+                    button = dict(SEND_BTN_EL, dialog="Enviar para outro@example.com?")
+                    session.elements.receive(ax_payload(button, table="t2", seq=FRAME_SEQ, size=(W, H)))
+                else:
+                    old = session.ring.newest()
+                    x = 130 if change == "pixels" else 900
+                    jpeg = synthetic_jpeg(patch=((x - 25, 290, x + 25, 350), "red"))
+                    session.ring.push(Frame(jpeg, W, H, old.t + 0.1, seq=old.seq + 1, meta=old.meta))
+
+            async def approve(conn, card):
+                monkeypatch.setattr(session, "label", change_before_send)
+                await send(conn, "confirm.reply", confirm_id=card["confirm_id"], approved=True)
+
+            await send(ws, "input.text.append", text=USER_READ_ONLY_INTENT)
+            await drive_until_terminal(ws, ex, approve)
+            assert len(ex.confirm_cards) == 1
+            assert working >= 2
+            assert ex.effects == effects
 
     asyncio.run(run())

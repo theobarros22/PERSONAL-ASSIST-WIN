@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 """The planner loop.
 
 Per turn: take the newest frame, build context, stream the model, parse each
@@ -676,7 +679,11 @@ class Brain:
 
     def _hit(self, x: int, y: int) -> dict | None:
         """The smallest element of this turn's table under a point, or None."""
-        table = self.table
+        return self.hit_in(self.table, x, y)
+
+    @staticmethod
+    def hit_in(table, x: int, y: int) -> dict | None:
+        """Use the same hit test at planning time and immediately before dispatch."""
         if table is None:
             return None
         hits = [
