@@ -87,10 +87,14 @@ pub fn delete(env: &str) -> Result<bool, String> {
     }
 }
 
+fn has_non_empty_env(env: &str) -> bool {
+    std::env::var(env).is_ok_and(|v| !v.trim().is_empty())
+}
+
 /// Is a key for `env` available to the brain: saved here, or already set in
 /// this process's environment?
 pub fn available(env: &str) -> bool {
-    std::env::var(env).is_ok_and(|v| !v.trim().is_empty()) || matches!(read(env), Ok(Some(_)))
+    has_non_empty_env(env) || matches!(read(env), Ok(Some(ref v)) if !v.trim().is_empty())
 }
 
 /// One line from the console with echo off; from a pipe as is.
@@ -147,13 +151,71 @@ pub fn run(cmd: KeyCommand) -> Result<String, String> {
             for p in providers::PROVIDERS.iter().filter(|p| p.key_env.is_some()) {
                 let env = p.key_env.unwrap_or_default();
                 let state = match read(env)? {
-                    Some(_) => "saved",
-                    None if std::env::var(env).is_ok() => "from the environment",
-                    None => "not set",
+                    Some(v) if !v.trim().is_empty() => "saved",
+                    _ if has_non_empty_env(env) => "from the environment",
+                    _ => "not set",
                 };
                 out.push(format!("{:<11} {state}", p.name));
             }
             Ok(out.join("\n"))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+
+    struct CredGuard(String);
+
+    impl CredGuard {
+        fn unique(label: &str) -> Self {
+            let n = SEQ.fetch_add(1, Ordering::Relaxed);
+            Self(format!("FREEFALL_TEST_CRED_{}_{}_{}", std::process::id(), label, n))
+        }
+    }
+
+    impl Drop for CredGuard {
+        fn drop(&mut self) {
+            let _ = delete(&self.0);
+        }
+    }
+
+    #[test]
+    fn roundtrip_write_read_overwrite_and_delete_in_credential_manager() {
+        let guard = CredGuard::unique("roundtrip");
+        let name = &guard.0;
+
+        assert_eq!(read(name).unwrap(), None);
+        assert!(!available(name));
+        assert!(!delete(name).unwrap());
+
+        write(name, "sk-test-chave-αβγ-123").unwrap();
+        assert_eq!(read(name).unwrap().as_deref(), Some("sk-test-chave-αβγ-123"));
+        assert!(available(name));
+
+        write(name, "sk-test-updated-456").unwrap();
+        assert_eq!(read(name).unwrap().as_deref(), Some("sk-test-updated-456"));
+
+        assert!(delete(name).unwrap());
+        assert_eq!(read(name).unwrap(), None);
+        assert!(!available(name));
+        assert!(!delete(name).unwrap());
+    }
+
+    #[test]
+    fn empty_or_whitespace_credential_is_not_available() {
+        let guard = CredGuard::unique("blank");
+        let name = &guard.0;
+
+        write(name, "   ").unwrap();
+        assert_eq!(read(name).unwrap().as_deref(), Some("   "));
+        assert!(
+            !available(name),
+            "whitespace-only credential must not count as available"
+        );
     }
 }

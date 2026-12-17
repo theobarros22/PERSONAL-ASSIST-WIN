@@ -4,8 +4,8 @@
 //! stops everything; other user input while the agent works takes over.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Mutex, OnceLock};
+use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use freefall_client_core::safety::UserEvent;
@@ -13,8 +13,9 @@ use windows::Win32::Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, PostThreadMessageW,
-    SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_QUIT,
+    CallNextHookEx, DispatchMessageW, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE,
+    PeekMessageW, PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL,
+    WH_MOUSE_LL, WM_QUIT,
 };
 
 use crate::hooks::{self, Pumped};
@@ -80,17 +81,27 @@ unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
 pub struct Monitor {
     rx: Receiver<UserEvent>,
     thread: u32,
+    stop: Arc<AtomicBool>,
+    join: Option<std::thread::JoinHandle<()>>,
+}
+
+// A timed-out starter must never leave a detached worker pumping global hooks.
+fn activate(ready: SyncSender<Result<u32, String>>, id: u32) -> bool {
+    ready.send(Ok(id)).is_ok()
 }
 
 impl Monitor {
     /// Install both hooks. One monitor per process.
     pub fn start() -> Result<Monitor, String> {
+        LOST.store(false, Ordering::SeqCst);
         let (tx, rx) = channel();
         let sink = SINK.get_or_init(|| Mutex::new(None));
         *sink.lock().map_err(|_| "monitor: poisoned")? = Some(tx);
         now();
-        let (ready_tx, ready_rx) = channel::<Result<u32, String>>();
-        std::thread::Builder::new()
+        let (ready_tx, ready_rx) = sync_channel::<Result<u32, String>>(0);
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopping = stop.clone();
+        let join = std::thread::Builder::new()
             .name("freefall-input-monitor".into())
             .spawn(move || {
                 // SAFETY: hooks are installed and removed on this thread, which
@@ -112,9 +123,13 @@ impl Monitor {
                             return;
                         }
                     };
-                    let _ = ready_tx.send(Ok(GetCurrentThreadId()));
+                    // Ensure this thread's Win32 message queue exists before signalling
+                    // ready, so an immediate Drop (PostThreadMessageW(WM_QUIT)) never
+                    // fails with ERROR_INVALID_THREAD_ID and leaks global hooks.
                     let mut msg = MSG::default();
-                    loop {
+                    let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
+                    let accepted = activate(ready_tx, GetCurrentThreadId());
+                    while accepted && !stopping.load(Ordering::Acquire) {
                         match hooks::pumped(GetMessageW(&mut msg, None, 0, 0).0) {
                             Pumped::Message => {
                                 let _ = TranslateMessage(&msg);
@@ -133,10 +148,20 @@ impl Monitor {
                 }
             })
             .map_err(|e| format!("monitor: {e}"))?;
-        let thread = ready_rx
-            .recv_timeout(Duration::from_secs(5))
-            .map_err(|_| "monitor: hook thread did not start")??;
-        Ok(Monitor { rx, thread })
+        let thread = match ready_rx.recv_timeout(Duration::from_secs(5)) {
+            Ok(Ok(id)) => id,
+            Ok(Err(e)) => {
+                let _ = join.join();
+                return Err(e);
+            }
+            Err(_) => return Err("monitor: hook thread did not start".into()),
+        };
+        Ok(Monitor {
+            rx,
+            thread,
+            stop,
+            join: Some(join),
+        })
     }
 
     /// Everything the user did since the last call. If the hook thread died,
@@ -157,9 +182,128 @@ impl Drop for Monitor {
         {
             *g = None;
         }
-        // SAFETY: ends the hook thread's message loop; it unhooks itself.
-        unsafe {
-            let _ = PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0));
+        self.stop.store(true, Ordering::Release);
+        if self.thread != 0 {
+            // SAFETY: ends the hook thread's message loop; it unhooks itself.
+            unsafe {
+                if PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0)).is_err() {
+                    // A full queue wakes the worker too. Never join on a failed wake.
+                    return;
+                }
+            }
         }
+        if let Some(join) = self.join.take() {
+            let _ = join.join();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use freefall_client_core::safety::{EVENT_TAG, UserEventKind};
+
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn timed_out_starter_cannot_activate_a_late_worker() {
+        let (tx, rx) = sync_channel(0);
+        assert!(rx.recv_timeout(Duration::ZERO).is_err());
+        drop(rx);
+        assert!(!activate(tx, 42));
+    }
+
+    #[test]
+    fn failed_wake_signals_stop_without_waiting_for_a_worker() {
+        let (_tx, rx) = channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (release, wait) = channel::<()>();
+        let (done, observed) = channel();
+        let monitor = Monitor {
+            rx,
+            thread: u32::MAX,
+            stop: stop.clone(),
+            join: Some(std::thread::spawn(move || {
+                let _ = wait.recv();
+            })),
+        };
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dropper = std::thread::spawn(move || {
+            drop(monitor);
+            let _ = done.send(());
+        });
+        let result = observed.recv_timeout(Duration::from_secs(2));
+        drop(release);
+        dropper.join().unwrap();
+        assert!(stop.load(Ordering::Acquire));
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn start_and_immediate_drop_unhooks_and_joins_cleanly() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for _ in 0..2 {
+            let mon = Monitor::start().expect("install low-level hooks");
+            drop(mon);
+        }
+        // Re-starting after a stale LOST flag clears it so user_input_count works again.
+        LOST.store(true, Ordering::SeqCst);
+        assert_eq!(user_input_count(), u64::MAX);
+        let mon = Monitor::start().expect("restart after lost");
+        assert_ne!(user_input_count(), u64::MAX);
+        drop(mon);
+    }
+
+    #[test]
+    fn forward_counts_only_user_events_and_lost_hook_fails_safe() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        LOST.store(false, Ordering::SeqCst);
+        let (tx, rx) = channel();
+        let sink = SINK.get_or_init(|| Mutex::new(None));
+        *sink.lock().unwrap() = Some(tx);
+
+        let before = user_input_count();
+        forward(None);
+        forward(Some(UserEvent {
+            kind: UserEventKind::KeyDown { escape: false },
+            tag: EVENT_TAG,
+            t: 1.0,
+        }));
+        forward(Some(UserEvent {
+            kind: UserEventKind::MouseMove,
+            tag: 0,
+            t: 1.1,
+        }));
+        assert_eq!(user_input_count(), before, "agent input and mouse move must not count");
+
+        forward(Some(UserEvent {
+            kind: UserEventKind::KeyDown { escape: false },
+            tag: 0,
+            t: 1.2,
+        }));
+        assert_eq!(user_input_count(), before + 1);
+
+        let received: Vec<UserEvent> = rx.try_iter().collect();
+        assert_eq!(received.len(), 3);
+
+        // Simulate GetMessageW failure: user_input_count fails closed and drain emits Esc twice.
+        LOST.store(true, Ordering::SeqCst);
+        assert_eq!(user_input_count(), u64::MAX);
+        let fake = Monitor {
+            rx,
+            thread: 0,
+            stop: Arc::new(AtomicBool::new(false)),
+            join: None,
+        };
+        let events = fake.drain();
+        assert_eq!(events.len(), 2);
+        assert!(
+            events
+                .iter()
+                .all(|e| matches!(e.kind, UserEventKind::KeyDown { escape: true }))
+        );
+        assert!(!LOST.load(Ordering::SeqCst));
+        assert_ne!(user_input_count(), u64::MAX);
+        drop(fake);
     }
 }
