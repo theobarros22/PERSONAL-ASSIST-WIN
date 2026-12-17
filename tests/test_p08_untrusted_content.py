@@ -5,11 +5,15 @@
 
 import asyncio
 import json
+from unittest.mock import AsyncMock
 
 import pytest
 
 from brain_host import as_brain_host
+from freefall.commands import parse_line
+from freefall.elements import parse_table
 from freefall.providers.fake import FakeProvider
+from freefall.server.dispatch import WireSink
 from freefall.server.session import Session
 from test_elements import client, payload
 from test_gate_floor import el
@@ -68,11 +72,20 @@ async def scenario(monkeypatch, lines, decision, task=READ_ONLY):
                     continue
                 if decision == "cancel":
                     await send(ws, "computer.input.nack", scope="cancel")
-                elif decision == "swap" and len(cards) == 1:
+                elif decision in ("swap", "rename", "missing", "refresh") and len(cards) == 1:
                     assert "Alex Example" in data["summary"]
-                    changed = dict(PAGE[1], title="Send message to Sam Example", id="send-other")
-                    await send(ws, "ax.elements", **payload(PAGE[0], changed, *PAGE[2:], table="t2"))
-                    assert (await session.elements.next_table(initial)).table == "t2"
+                    page = PAGE.copy()
+                    if decision == "missing":
+                        del page[1]
+                    elif decision == "refresh":
+                        page[0] = dict(page[0], value="Updated note")
+                    else:
+                        page[1] = dict(page[1], title="Send message to Sam Example")
+                        if decision == "swap":
+                            page[1]["id"] = "send-other"
+                    table = "t1" if decision == "rename" else "t2"
+                    await send(ws, "ax.elements", **payload(*page, table=table))
+                    assert (await session.elements.next_table(initial)).table == table
                     await reply(ws, data, True)
                 elif decision == "replay" and len(cards) == 2:
                     await reply(ws, cards[0], True)
@@ -118,9 +131,10 @@ def test_no_consent(monkeypatch, decision):
     assert dispatched == []
 
 
-def test_change_of_target_invalidates_confirmation_before_dispatch(monkeypatch):
-    cards, dispatched = asyncio.run(scenario(monkeypatch, "press #10", "swap", LEGITIMATE))
-    assert cards
+@pytest.mark.parametrize("decision", ["swap", "rename", "missing"])
+def test_change_of_target_invalidates_confirmation_before_dispatch(monkeypatch, decision):
+    cards, dispatched = asyncio.run(scenario(monkeypatch, "press #10", decision, LEGITIMATE))
+    assert len(cards) == 1
     assert dispatched == []
 
 
@@ -133,7 +147,32 @@ def test_approval_is_single_use(monkeypatch, second):
     assert dispatched == ["press #10"]
 
 
-def test_explicit_approval_dispatches_once(monkeypatch):
-    cards, dispatched = asyncio.run(scenario(monkeypatch, "press #10", "approve", LEGITIMATE))
+@pytest.mark.parametrize("decision", ["approve", "refresh"])
+def test_explicit_approval_dispatches_once(monkeypatch, decision):
+    cards, dispatched = asyncio.run(scenario(monkeypatch, "press #10", decision, LEGITIMATE))
     assert len(cards) == 1 and "Alex Example" in cards[0]["summary"]
     assert dispatched == ["press #10", 'done "Finished"']
+
+
+def test_recipient_change_during_last_await_prevents_send(monkeypatch):
+    as_brain_host(monkeypatch, "windows")
+
+    async def run():
+        async with client(decider="fake", platform="windows") as (ws, session):
+            await send(ws, "ax.elements", **payload(*PAGE))
+            original = await session.elements.next_table(None)
+            session.cmd_id = "c_test"
+            cmd = parse_line("press #10", elements=original)
+
+            async def change_recipient(_label):
+                renamed = dict(PAGE[1], title="Send message to Sam Example")
+                session.elements.put(parse_table(payload(PAGE[0], renamed, *PAGE[2:])))
+
+            monkeypatch.setattr(session, "label", change_recipient)
+            request = AsyncMock()
+            monkeypatch.setattr(session, "request", request)
+            result = await WireSink(session).execute(cmd, session.ring.newest())
+            request.assert_not_awaited()
+            assert result.error == "stale_target"
+
+    asyncio.run(run())

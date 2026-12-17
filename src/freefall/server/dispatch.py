@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
 import base64
@@ -17,6 +20,14 @@ from ..elements import _clean_text
 from ..act.keys import normalize_key
 from ..safety.gate import MODIFIER_KEYS, SafetyGate, _unside
 from ..tasks.routines import Recording
+
+
+def _target_matches(session, cmd):
+    """A recycled #N or table ID alone cannot identify the approved recipient."""
+    if cmd.verb not in ELEMENT_REF_VERBS:
+        return True
+    latest = session.elements.latest
+    return latest is not None and latest.get(cmd.args["el"]) == cmd.args["element"]
 
 
 def target(cmd, frame):
@@ -164,7 +175,7 @@ class WireGate(SafetyGate):
             countdown_s=60,
         )
         await s.label("Working")
-        return approved is True
+        return approved is True and _target_matches(s, cmd)
 
     async def finalize(self, cmd, v):
         v = self.ordered_verdict(cmd, v)
@@ -286,6 +297,9 @@ class WireSink(Executor):
         if self.stopping():
             # A stop or interrupt landed while the label went out: post nothing.
             return ExecResult(cmd, error=STOPPED_BEFORE_SEND)
+        # The table may have changed during the last await, even after approval.
+        if not _target_matches(s, cmd):
+            return ExecResult(cmd, error="stale_target")
         s.sent_cmd_id = s.cmd_id
         reply = await s.request(s.cmd_id, "computer.commands", 30, cmds=[item])
         if not reply or reply.get("ok") is not True:
