@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 <#
 .SYNOPSIS
   Install the built Personal Assist Win MSI, check what a user sees, then remove it.
@@ -9,7 +12,7 @@
     its version and the uninstall command);
   - the Start menu entry "Personal Assist Win" points at freefall.cmd in the install folder;
   - the installed files are there, and the installed brain imports, with the
-    parts of pywin32 that mcp uses;
+    parts of pywin32 used by MCP, local endpoints and Codex discovery;
   - removing it takes away the entry, the Start menu entry and the folder.
   Both msiexec logs are written next to the MSI.
 
@@ -76,7 +79,7 @@ if ($Link.TargetPath -ne $Want) { throw "the Start menu entry points at '$($Link
 Write-Host "Start menu: Personal Assist Win -> $($Link.TargetPath)"
 
 $Python = Join-Path $InstallDir "brain\python\python.exe"
-& $Python -I -B -c "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('installed brain imports')"
+& $Python -I -B -c "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; import freefall.server.windows_private, freefall.providers.windows_codex; print('installed brain imports')"
 if ($LASTEXITCODE -ne 0) { throw "the installed brain does not import" }
 
 Write-Host "uninstall"

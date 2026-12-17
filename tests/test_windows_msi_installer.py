@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 """What a Windows user sees after installing the MSI.
 
 The v0.2.0 MSI had no setup screens and no Start menu entry: it copied files
@@ -199,8 +202,13 @@ def test_ci_install_check_and_remove_the_msi():
 def test_only_what_the_brain_runs_is_shipped():
     for name in ('"setuptools"', '"_distutils_hack"', '"distutils-precedence.pth"', '"pythonwin"', '"win32comext"'):
         assert name in SCRIPT, name
-    assert '$Win32Keep = @("win32api.pyd", "win32job.pyd", "_win32sysloader.pyd")' in SCRIPT
-    # The build proves the pruned pywin32 still loads what mcp imports.
+    keep = (
+        '$Win32Keep = @("win32api.pyd", "win32job.pyd", "win32file.pyd", '
+        '"win32security.pyd", "_win32sysloader.pyd")'
+    )
+    assert keep in SCRIPT
+    for stage in (SCRIPT, CHECK):
+        assert "import freefall.server.windows_private, freefall.providers.windows_codex" in stage
     assert "import pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities" in SCRIPT
     prune = SCRIPT.index("$Win32Keep")
     assert prune < SCRIPT.index("import pywintypes, win32api") and prune < SCRIPT.index("-m compileall")

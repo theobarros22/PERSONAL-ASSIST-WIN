@@ -18,6 +18,9 @@ use tungstenite::{Message, WebSocket};
 
 use crate::protocol::SESSION_PATH;
 
+#[cfg(windows)]
+mod windows_peer;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Incoming {
     Text(String),
@@ -94,6 +97,19 @@ impl WsTransport {
         };
         let home = std::env::home_dir().ok_or("cannot locate the user home directory")?;
         let token_path = home.join(".freefall").join(format!("session-{}.token", addr.port()));
+        let owner = std::env::var(crate::runner::OWNER_TOKEN_ENV).ok();
+        Self::handshake(url, stream, timeout, &token_path, owner.as_deref())
+    }
+
+    fn handshake(
+        url: &str,
+        stream: TcpStream,
+        timeout: Duration,
+        token_path: &std::path::Path,
+        _owner: Option<&str>,
+    ) -> Result<Self, String> {
+        #[cfg(windows)]
+        windows_peer::verify(&stream, &token_path.with_extension("peer"), _owner)?;
         let token = std::fs::read_to_string(token_path)
             .map_err(|_| "cannot read the brain session token; start the local brain first")?;
         let token = token.trim();

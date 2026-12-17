@@ -27,6 +27,16 @@ the installer's `brain\python\python.exe`, or a checkout's
 and stops it on Quit. The brain runs in a Windows job tied to the tray, so it
 also stops when the tray is ended any other way (a crash, Task Manager).
 
+**Local connection security.** Update and restart the client and brain together.
+The tray only uses the brain it starts. If the port is busy, close your other
+instance or choose a free port and restart the tray. A standalone CLI can still
+use a compatible, manually started brain. Before sending credentials, the
+client checks the connected process, its start time and Windows user against
+the local session identity. Tray requests also check the launch fingerprint.
+The brain creates session, identity and control files with an owner-only ACL.
+Existing files on unused ports are left unchanged. This protects the boundary
+between accounts. Software running as you or as an administrator remains trusted.
+
 **Model and API keys.** The tray's **Model** menu offers these providers (OpenAI by default; Anthropic, Gemini, OpenRouter,
 DeepSeek, Local with Ollama, the ChatGPT plan, Demo). Picking one is saved
 and restarts the brain the tray started with `--provider` and only the keys
