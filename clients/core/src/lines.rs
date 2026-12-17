@@ -101,6 +101,15 @@ pub const MAX_WAIT_MS: u64 = 10_000;
 pub const MAX_OPEN_CHARS: usize = 200;
 
 impl Line {
+    /// Its keys go to whatever has focus, not to a point or a listed element.
+    pub fn keys_to_focus(&self) -> bool {
+        match self {
+            Line::Press { .. } | Line::Type { .. } => true,
+            Line::Hold { key } => key != "mouse",
+            _ => false,
+        }
+    }
+
     pub fn is_element(&self) -> bool {
         matches!(
             self,

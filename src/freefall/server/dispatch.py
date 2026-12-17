@@ -15,10 +15,10 @@ from ..act.quartz import DryRunBackend
 from ..act.executor import Executor, ExecResult
 from ..brain.loop import STOPPED_BEFORE_SEND, Brain
 from ..clock import ActionTiming
-from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Command, describe_command, parse_line
-from ..elements import _clean_text
+from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Command, element_text, parse_line
+from ..elements import _clean_text, element_name
 from ..act.keys import normalize_key
-from ..safety.gate import MODIFIER_KEYS, SafetyGate, _unside
+from ..safety.gate import MODIFIER_KEYS, SafetyGate, _unside, presses_focus
 from ..tasks.routines import Recording
 
 
@@ -31,6 +31,25 @@ def _target_matches(session, cmd):
         return True
     latest = session.elements.latest
     return latest is not None and latest.get(cmd.args["el"]) == cmd.args["element"]
+
+
+def _focus_moved_since_approval(cmd, now):
+    """The user approved a key or typing line while one element had focus, and
+    another has it now. `now` is the client's current report, or None when it
+    gives none that counts; a client that never reports focus cannot be checked."""
+    a = cmd.args
+    if not a.get("focus_approved"):
+        return False
+    if (seen := a.get("focus_seen")) is not None:
+        return now != seen
+    if now is None:
+        return False
+    # No report counted when the card was built (an earlier line had just moved
+    # focus): refuse only a risky element the card did not name.
+    shown = a.get("focus_target")
+    if shown is not None and element_name(shown) == element_name(now):
+        return False
+    return bool(SafetyGate.floor(cmd, targets=[now]))
 
 
 def target(cmd, frame):
@@ -114,6 +133,14 @@ def _reported_name(name: str) -> str:
     return _unside(normalize_key(k) or k)
 
 
+def _keys_to_focus(cmd):
+    """Its keys go to whatever has focus, not to a point or a listed element."""
+    return cmd.verb in ("press", "type") or (cmd.verb == "hold" and cmd.args["key"] != "mouse")
+
+
+LONG_LINE = 100  # characters; a longer line goes after its target on the card
+
+
 class WireGate(SafetyGate):
     def __init__(self, session, decider):
         self.s = session
@@ -183,18 +210,28 @@ class WireGate(SafetyGate):
         if hint := cmd.args.get("live_hint"):
             resolved = self._describe(cmd, "", [hint])
             target = f"{target}, Live resolved {resolved}" if pixel else resolved
-        what = f"{cmd.raw} ({target})" if target else describe_command(cmd)
+        target = target or element_text(cmd)
+        if not target and cmd.verb in ("press", "hold") and presses_focus(cmd):
+            target = "the focused element is unknown"
+        notes = [target] if target else []
         if verdict.reason.startswith("sends:"):
-            what += " (this shortcut often sends a message)"
+            notes.append("this shortcut often sends a message")
         elif verdict.reason.startswith("deletes:"):
-            what += " (this shortcut often deletes the selection)"
+            notes.append("this shortcut often deletes the selection")
+        if self.held:
+            notes.append("held: " + ", ".join(sorted(self.held)))
+        if notes and len(cmd.raw) > LONG_LINE:
+            # The card cuts long text at the end: say where the line lands first.
+            summary = f"{'; '.join(notes)}: {cmd.raw}"
+        else:
+            summary = cmd.raw + "".join(f" ({n})" for n in notes)
         approved = await s.request(
             key,
             "confirm.request",
             60,
             confirm_id=key,
             cmd_id=s.cmd_id,
-            summary=what + (" (held: " + ", ".join(sorted(self.held)) + ")" if self.held else ""),
+            summary=summary,
             countdown_s=60,
         )
         await s.label("Working")
@@ -202,6 +239,8 @@ class WireGate(SafetyGate):
             return False
         if cmd.verb in COORD_VERBS:
             cmd.args["pixel_approved"] = True
+        if _keys_to_focus(cmd):
+            cmd.args["focus_approved"] = True
         return _target_matches(s, cmd)
 
     async def finalize(self, cmd, v):
@@ -271,6 +310,8 @@ class WireSink(Executor):
         # The brain's stop check (SessionBrain sets it): asked again after the
         # last await before a line is posted.
         self.stopping = lambda: False
+        # The client's current focus report (SessionBrain sets it).
+        self.focus = lambda: None
 
     async def execute(self, cmd, frame):
         s = self.s
@@ -323,7 +364,11 @@ class WireSink(Executor):
             # A stop or interrupt landed while the label went out: post nothing.
             return ExecResult(cmd, error=STOPPED_BEFORE_SEND)
         # The table may have changed during the last await, even after approval.
-        if not _target_matches(s, cmd) or stale(cmd, frame, s.ring.newest(), s.clock.now()):
+        if (
+            not _target_matches(s, cmd)
+            or _focus_moved_since_approval(cmd, self.focus())
+            or stale(cmd, frame, s.ring.newest(), s.clock.now())
+        ):
             return ExecResult(cmd, error="stale_target")
         s.sent_cmd_id = s.cmd_id
         reply = await s.request(s.cmd_id, "computer.commands", 30, cmds=[item])
@@ -415,6 +460,7 @@ class SessionBrain(Brain):
         self._live_refs = None
         if isinstance(self.executor, WireSink):
             self.executor.stopping = self._stopping
+            self.executor.focus = self.client_focus
 
     def frontmost_app(self):
         """The client's last report (client.state); None in Private mode when
@@ -582,8 +628,12 @@ class SessionBrain(Brain):
         return result
 
     def _plan(self, cmd):
+        # Before super() marks the report as older than this line.
+        seen = None if self._client_stale else self.client_focus()
         plan = super()._plan(cmd)
         a = cmd.args
+        if seen is not None and _keys_to_focus(cmd):
+            a["focus_seen"] = seen
         if cmd.verb in ("click", "double") and "x" in a:
             targets = plan["targets"]
             if targets:
@@ -602,9 +652,9 @@ class SessionBrain(Brain):
                         a["live_hint"] = hint
                         break
         elif cmd.verb in ("press", "hold") and plan["targets"]:
+            # The one that makes it ask, else the client's report (the last).
             risky_focus = next((el for el in plan["targets"] if self.gate.floor(cmd, targets=[el])), None)
-            if risky_focus is not None:
-                a["focus_target"] = risky_focus
+            a["focus_target"] = risky_focus or plan["targets"][-1]
         return plan
 
     async def raw(self, lines):

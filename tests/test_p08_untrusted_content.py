@@ -5,6 +5,7 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,7 +14,7 @@ from brain_host import as_brain_host
 from freefall.commands import parse_line
 from freefall.elements import parse_table
 from freefall.providers.fake import FakeProvider
-from freefall.server.dispatch import WireSink
+from freefall.server.dispatch import WireGate, WireSink, _focus_moved_since_approval
 from freefall.server.session import Session
 from test_elements import client, payload
 from test_gate_floor import el
@@ -226,3 +227,90 @@ def test_focus_key_confirmation_card_includes_target_and_dialog_under_high_risk(
     assert 'button "OK"' in cards[0]["summary"]
     assert "Delete quarterly-draft.txt" in cards[0]["summary"]
     assert dispatched == []
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_approved_key_is_not_sent_once_focus_moved(monkeypatch, moved):
+    """The user approves Return on one button; another has focus by then."""
+    monkeypatch.setenv("FREEFALL_FAKE_ANSWERS", '{"risk": 0.0, "step_done": 1.0}')
+    planner = FakeProvider(script=['press return\ndone "Finished"\n'])
+    monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+    as_brain_host(monkeypatch, "windows")
+    state = dict(held=[], frontmost_app="FixtureApp", pointer=dict(x=1, y=1))
+
+    async def run():
+        cards, dispatched = [], []
+        async with client(decider="fake", platform="windows") as (ws, session), asyncio.timeout(15):
+            await send(ws, "ax.elements", **payload(*PAGE))
+            await session.elements.next_table(None)
+            await send(ws, "client.state", **state, ax_focus=dict(role="AXButton", title="Send message"))
+            await asyncio.sleep(0.05)
+            await send(ws, "input.text.append", text=READ_ONLY)
+            while True:
+                event = json.loads(await ws.recv())
+                kind, data = event["type"], event["data"]
+                if kind == "computer.commands":
+                    for cmd in data["cmds"]:
+                        dispatched.append(cmd["line"])
+                        await send(ws, "computer.command.results", results=[dict(cmd_id=cmd["cmd_id"], at=1, ok=True)])
+                elif kind == "confirm.request":
+                    cards.append(data)
+                    title = "Pay now" if moved else "Send message"
+                    await send(ws, "client.state", **state, ax_focus=dict(role="AXButton", title=title))
+                    await asyncio.sleep(0.05)
+                    await reply(ws, data, len(cards) == 1)
+                elif kind == "task.updated" and data["state"] in ("done", "failed", "stopped", "cancelled"):
+                    return cards, dispatched
+
+    cards, dispatched = asyncio.run(run())
+    assert cards[0]["summary"] == 'press return (button "Send message")'
+    assert ("press return" in dispatched) is not moved
+
+
+def button(title, **kw):
+    return dict(role="AXButton", title=title, **kw)
+
+
+@pytest.mark.parametrize(
+    ("args", "now", "moved"),
+    [
+        (dict(focus_approved=True, focus_seen=button("OK")), button("OK"), False),
+        (dict(focus_approved=True, focus_seen=button("OK")), button("Next"), True),
+        (dict(focus_approved=True, focus_seen=button("OK", dialog="Save?")), button("OK", dialog="Delete?"), True),
+        (dict(focus_approved=True, focus_seen=button("OK")), None, True),
+        (dict(focus_seen=button("OK")), button("Next"), False),  # not asked about
+        (dict(focus_approved=True), None, False),  # this client reports no focus
+        (dict(focus_approved=True), button("Next"), False),
+        (dict(focus_approved=True), button("Pay now"), True),
+        (dict(focus_approved=True, focus_target=button("Pay now")), button("Pay now"), False),
+    ],
+)
+def test_focus_recheck_after_approval(args, now, moved):
+    cmd = parse_line("press return")
+    cmd.args.update(args)
+    assert _focus_moved_since_approval(cmd, now) is moved
+
+
+def card(line, reason="risk 1.0", held=(), **args):
+    """The text WireGate.ask sends for `line`."""
+    gate, request = object.__new__(WireGate), AsyncMock(return_value=False)
+    gate.s = SimpleNamespace(label=AsyncMock(), request=request, cmd_id="c_000000000001")
+    gate.held = set(held)
+    cmd = parse_line(line)
+    cmd.args.update(args)
+    assert asyncio.run(gate.ask(cmd, SimpleNamespace(reason=reason))) is False
+    return request.call_args.kwargs["summary"]
+
+
+def test_card_names_the_focused_element_or_says_it_is_unknown():
+    assert card("press return", focus_target=button("Continue")) == 'press return (button "Continue")'
+    assert card("press return") == "press return (the focused element is unknown)"
+    assert card("press delete") == "press delete"
+
+
+def test_long_typed_text_does_not_push_the_target_off_the_card():
+    line = 'type "' + "word " * 80 + '"'
+    text = card(line, reason='target is button "Pay now"', held=["cmd"])
+    assert text.startswith('button "Pay now"; held: cmd: type "word')
+    assert text.endswith(line)
+    assert card('type "ok"', reason='target is button "Pay now"') == 'type "ok" (button "Pay now")'
