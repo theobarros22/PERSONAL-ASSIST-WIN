@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Freefall contributors
+// SPDX-License-Identifier: MIT
+
 //! The on-screen overlay: the agent's own pointer, a tag saying what it does,
 //! and the approval card (Approve / Deny). One click-through, layered,
 //! topmost window over the whole virtual screen that never takes focus and
@@ -151,8 +154,14 @@ fn middle_of_users_monitor() -> (i32, i32) {
 
 impl Screen for WinScreen {
     fn ask(&mut self, id: u32, text: &str) -> bool {
-        if let Ok(mut a) = ANSWERS.lock() {
-            a.get_or_insert_with(HashMap::new).remove(&id);
+        if !pill::is_ready() {
+            return false;
+        }
+        {
+            let Ok(mut answers) = ANSWERS.lock() else {
+                return false;
+            };
+            answers.get_or_insert_with(HashMap::new).remove(&id);
         }
         if !self.shown {
             let (x, y) = middle_of_users_monitor();
@@ -168,7 +177,11 @@ impl Screen for WinScreen {
     }
 
     fn answer(&mut self, id: u32) -> Option<bool> {
-        ANSWERS.lock().ok()?.as_mut()?.remove(&id)
+        let Ok(mut answers) = ANSWERS.lock() else {
+            return Some(false);
+        };
+        let answer = answers.as_mut().and_then(|a| a.remove(&id));
+        if pill::is_ready() { answer } else { Some(false) }
     }
 
     fn withdraw(&mut self, _id: u32) {
@@ -231,5 +244,24 @@ pub fn linger() {
             }
             std::thread::sleep(left.min(std::time::Duration::from_millis(100)));
         }
+    }
+}
+
+// Exercise the Windows adapter without creating a window or reading the cursor.
+#[cfg(test)]
+mod consent_tests {
+    use super::*;
+
+    #[test]
+    fn missing_window_refuses_question() {
+        let mut screen = WinScreen { shown: true };
+        assert!(!screen.ask(41, "Test"));
+    }
+
+    #[test]
+    fn missing_window_rejects_queued_approval() {
+        let mut screen = WinScreen { shown: true };
+        on_click(42, "approve");
+        assert_eq!(screen.answer(42), Some(false));
     }
 }

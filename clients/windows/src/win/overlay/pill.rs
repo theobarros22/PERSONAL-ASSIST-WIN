@@ -25,6 +25,29 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, PCWSTR, w};
 
 static STARTED: AtomicBool = AtomicBool::new(false);
+static READY: AtomicBool = AtomicBool::new(false);
+
+pub(super) fn is_ready() -> bool {
+    READY.load(SeqCst)
+}
+
+// Keep readiness scoped to the message loop, including early returns and unwinding.
+struct WindowReady<'a>(&'a AtomicBool);
+
+impl<'a> WindowReady<'a> {
+    fn enter(flag: &'a AtomicBool, started: mpsc::SyncSender<()>) -> Self {
+        flag.store(true, SeqCst);
+        let _ = started.send(());
+        Self(flag)
+    }
+}
+
+impl Drop for WindowReady<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, SeqCst);
+    }
+}
+
 static REBUILD: AtomicBool = AtomicBool::new(false);
 /// Keep the overlay visible to screen captures (tests and recordings). Env: FREEFALL_OVERLAY_CAPTURE=1.
 pub static FORCE_CAPTURE: AtomicBool = AtomicBool::new(false);
@@ -58,14 +81,20 @@ pub fn start() {
             let _ = tx.send(e.clone());
         }
     });
-    std::thread::Builder::new()
+    let (started, startup) = mpsc::sync_channel(1);
+    if let Err(e) = std::thread::Builder::new()
         .name("freefall-overlay".into())
         .spawn(move || {
-            if let Err(e) = run(rx) {
+            if let Err(e) = run(rx, started) {
                 config::log(&format!("overlay: {e}"));
             }
         })
-        .ok();
+    {
+        config::log(&format!("overlay thread: {e}"));
+        return;
+    }
+    // Bound startup only. A slow window may still become ready for later requests.
+    let _ = startup.recv_timeout(Duration::from_secs(2));
 }
 
 /// For tests: show the overlay at (x, y) as `agent` would.
@@ -249,6 +278,11 @@ fn palette(light: bool) -> Palette {
 
 unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match m {
+        WM_DESTROY => {
+            READY.store(false, SeqCst);
+            unsafe { PostQuitMessage(0) };
+            LRESULT(0)
+        }
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
         WM_DISPLAYCHANGE | WM_DPICHANGED => {
             REBUILD.store(true, SeqCst);
@@ -1690,7 +1724,7 @@ fn draw(
     }
 }
 
-fn run(rx: mpsc::Receiver<Event>) -> Result<(), String> {
+fn run(rx: mpsc::Receiver<Event>, started: mpsc::SyncSender<()>) -> Result<(), String> {
     if std::env::var("FREEFALL_OVERLAY_CAPTURE").is_ok_and(|v| v == "1") {
         FORCE_CAPTURE.store(true, SeqCst);
     }
@@ -1735,9 +1769,13 @@ fn run(rx: mpsc::Receiver<Event>) -> Result<(), String> {
         let mut look_at = Instant::now();
         let mut mons = dpi::displays();
         let mut st = State::new();
+        let _ready = WindowReady::enter(&READY, started);
         loop {
             let mut msg = MSG::default();
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                if msg.message == WM_QUIT {
+                    return Ok(());
+                }
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -2352,6 +2390,17 @@ fn answer_card(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn readiness_tracks_message_loop() {
+        let flag = AtomicBool::new(false);
+        let (tx, rx) = mpsc::sync_channel(1);
+        let guard = WindowReady::enter(&flag, tx);
+        assert_eq!(rx.try_recv(), Ok(()));
+        assert!(flag.load(SeqCst));
+        drop(guard);
+        assert!(!flag.load(SeqCst));
+    }
+
     use super::*;
     #[test]
     fn arrow_inside_outside() {
