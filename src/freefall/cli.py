@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 """freefall run | doctor | replay | bench | serve | mcp | update"""
 
 from __future__ import annotations
@@ -832,7 +835,10 @@ async def _run_async(args, cfg: Config) -> int:
         confirmations=cfg.confirmations and not getattr(args, "no_confirm", False),
         fast_path=cfg.risk_fast_path,
     )
-    tasks = TaskStore(Path(cfg.data_dir) / "tasks.sqlite", session=tele.session_id)
+    try:
+        tasks = TaskStore(Path(cfg.data_dir) / "tasks.sqlite", session=tele.session_id)
+    except PermissionError as exc:
+        raise ConfigError(f"Cannot open task history: {exc}") from exc
     from .act.ax import element_chain
     from .act.focus import make_front_app
 
