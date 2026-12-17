@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from contextlib import asynccontextmanager
 
@@ -34,7 +35,13 @@ def test_control_port_needs_the_run_token_and_removes_its_endpoint(tmp_path):
         control = await server._start_windows_control(server.Hub(Config()), path)
         async with control:
             endpoint = json.loads(path.read_text(encoding="utf-8"))
-            assert set(endpoint) == {"port", "token"} and len(endpoint["token"]) == 64
+            expected_keys = {"port", "token", "pid", "created"} if sys.platform == "win32" else {"port", "token"}
+            assert set(endpoint) == expected_keys and len(endpoint["token"]) == 64
+            if sys.platform == "win32":
+                from freefall.server.windows_private import process_created
+
+                assert endpoint["pid"] == os.getpid()
+                assert endpoint["created"] == process_created()
             port = endpoint["port"]
             assert await ask(port, {"op": "tasks"}) == {"error": "unauthorized"}
             assert await ask(port, {"op": "tasks", "token": "wrong"}) == {"error": "unauthorized"}
@@ -52,11 +59,27 @@ def test_bridge_reads_the_endpoint_or_falls_back(tmp_path):
         listener = await asyncio.start_server(handler, "127.0.0.1", 0)
         port = listener.sockets[0].getsockname()[1]
         good = tmp_path / "good.json"
-        good.write_text(json.dumps({"port": port, "token": "tok-123"}), encoding="utf-8")
+        good_payload = {"port": port, "token": "tok-123"}
+        if sys.platform == "win32":
+            from freefall.server.windows_private import process_created
+
+            good_payload["pid"] = os.getpid()
+            good_payload["created"] = process_created()
+        good.write_text(json.dumps(good_payload), encoding="utf-8")
         reader, writer, token = await Bridge._open_windows(good)
         assert token == "tok-123"
         writer.close()
-        for bad in ({"port": port}, {"port": "x", "token": "t"}, {"port": port, "token": 5}, []):
+        await writer.wait_closed()
+        bad_cases = [{"port": port}, {"port": "x", "token": "t"}, {"port": port, "token": 5}, []]
+        if sys.platform == "win32":
+            bad_cases.extend(
+                [
+                    {"port": port, "token": "tok-123"},
+                    {"port": port, "token": "tok-123", "pid": os.getpid(), "created": good_payload["created"] + 1},
+                    {"port": port, "token": "tok-123", "pid": 0, "created": good_payload["created"]},
+                ]
+            )
+        for bad in bad_cases:
             (tmp_path / "bad.json").write_text(json.dumps(bad), encoding="utf-8")
             assert await Bridge._open_windows(tmp_path / "bad.json") is None, bad
         assert await Bridge._open_windows(tmp_path / "missing.json") is None
@@ -99,5 +122,51 @@ def test_windows_serve_and_bridge_end_to_end(monkeypatch, tmp_path):
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         assert not control.exists()
+
+    asyncio.run(run())
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows loopback peer check")
+def test_bridge_sends_no_token_to_unverified_peer_and_handles_eof(monkeypatch, tmp_path):
+    import freefall.mcp as mcp
+    from freefall.server.windows_private import process_created
+
+    async def run():
+        received = []
+
+        async def handler(reader, writer):
+            data = await reader.read(4096)
+            if data:
+                received.append(data)
+            writer.close()
+            await writer.wait_closed()
+
+        listener = await asyncio.start_server(handler, "127.0.0.1", 0)
+        port = listener.sockets[0].getsockname()[1]
+        control = tmp_path / "control.json"
+        monkeypatch.setattr(mcp, "socket_path", lambda _port: control)
+        try:
+            # Wrong creation time: rejected before sending any bytes.
+            control.write_text(
+                json.dumps({"port": port, "token": "secret-tok", "pid": os.getpid(), "created": process_created() + 1}),
+                encoding="utf-8",
+            )
+            assert await Bridge._open_windows(control) is None
+            await asyncio.sleep(0.05)
+            assert received == []
+
+            # Verified peer that closes with EOF: Bridge.call falls back cleanly to local session.
+            control.write_text(
+                json.dumps({"port": port, "token": "secret-tok", "pid": os.getpid(), "created": process_created()}),
+                encoding="utf-8",
+            )
+            bridge = Bridge()
+            try:
+                assert isinstance(await bridge.call("tasks"), list)
+            finally:
+                await bridge.close()
+        finally:
+            listener.close()
+            await asyncio.wait_for(listener.wait_closed(), 5)
 
     asyncio.run(run())

@@ -15,16 +15,16 @@
 
 use freefall_client_core::backend::{Accessibility, AxAction};
 use freefall_client_core::privacy::{AxNode, TargetBinding};
-use freefall_client_core::protocol::AxElement;
+use freefall_client_core::protocol::{AxElement, AxFocus};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationCacheRequest, IUIAutomationElement, IUIAutomationExpandCollapsePattern,
     IUIAutomationInvokePattern, IUIAutomationLegacyIAccessiblePattern, IUIAutomationSelectionItemPattern,
     IUIAutomationTogglePattern, IUIAutomationValuePattern, TreeScope_Subtree, UIA_AutomationIdPropertyId,
-    UIA_BoundingRectanglePropertyId, UIA_ControlTypePropertyId, UIA_ExpandCollapsePatternId, UIA_HelpTextPropertyId,
-    UIA_InvokePatternId, UIA_IsEnabledPropertyId, UIA_IsPasswordPropertyId, UIA_LegacyIAccessiblePatternId,
-    UIA_NamePropertyId, UIA_PROPERTY_ID, UIA_ProcessIdPropertyId, UIA_SelectionItemPatternId, UIA_TogglePatternId,
-    UIA_ValuePatternId,
+    UIA_BoundingRectanglePropertyId, UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_ExpandCollapsePatternId,
+    UIA_HelpTextPropertyId, UIA_InvokePatternId, UIA_IsDialogPropertyId, UIA_IsEnabledPropertyId,
+    UIA_IsPasswordPropertyId, UIA_LegacyIAccessiblePatternId, UIA_NamePropertyId, UIA_PROPERTY_ID,
+    UIA_ProcessIdPropertyId, UIA_SelectionItemPatternId, UIA_TogglePatternId, UIA_ValuePatternId,
 };
 use windows::core::BSTR;
 
@@ -40,8 +40,10 @@ const _: () = {
     assert!(UIA_NamePropertyId.0 == property::NAME);
     assert!(UIA_IsEnabledPropertyId.0 == property::IS_ENABLED);
     assert!(UIA_AutomationIdPropertyId.0 == property::AUTOMATION_ID);
+    assert!(UIA_ClassNamePropertyId.0 == property::CLASS_NAME);
     assert!(UIA_HelpTextPropertyId.0 == property::HELP_TEXT);
     assert!(UIA_IsPasswordPropertyId.0 == property::IS_PASSWORD);
+    assert!(UIA_IsDialogPropertyId.0 == property::IS_DIALOG);
 };
 
 /// Bounds of one read, so a huge app cannot stall the session.
@@ -98,9 +100,15 @@ impl WinAx {
                 control_type,
                 name: e.CachedName().map(|s| s.to_string()).unwrap_or_default(),
                 automation_id: e.CachedAutomationId().map(|s| s.to_string()).unwrap_or_default(),
+                class_name: e.CachedClassName().map(|s| s.to_string()).unwrap_or_default(),
                 help_text: e.CachedHelpText().map(|s| s.to_string()).unwrap_or_default(),
                 is_enabled: e.CachedIsEnabled().map(|b| b.as_bool()).unwrap_or(false),
                 is_password,
+                is_dialog: e
+                    .GetCachedPropertyValue(UIA_IsDialogPropertyId)
+                    .ok()
+                    .and_then(|v| bool::try_from(&v).ok())
+                    .unwrap_or(false),
                 process_id: e.CachedProcessId().unwrap_or(0) as u32,
                 // Screen rect for now; mapped to frame pixels by `tree`.
                 rect: [
@@ -255,5 +263,62 @@ impl Accessibility for WinAx {
         }
         .map_err(err("act"))?;
         Ok(act.via())
+    }
+
+    fn focused(&mut self, target: TargetBinding) -> Option<AxFocus> {
+        // SAFETY: live UIA queries scoped strictly to `target` (pid + start_time).
+        unsafe {
+            let el = self.uia.GetFocusedElement().ok()?;
+            let pid = el.CurrentProcessId().ok()? as u32;
+            if pid != target.pid || probe::start_time(pid) != Some(target.start_time) {
+                return None;
+            }
+            let is_password = el.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true);
+            if is_password {
+                return None;
+            }
+            let control_type = el.CurrentControlType().map(|c| c.0).unwrap_or(0);
+            let name = el.CurrentName().map(|s| s.to_string()).unwrap_or_default();
+            let help_text = el.CurrentHelpText().map(|s| s.to_string()).unwrap_or_default();
+            let mut ancestor: Option<String> = None;
+            let mut dialog_context: Option<String> = None;
+            if let Ok(walker) = self.uia.ControlViewWalker() {
+                let mut cur = el;
+                for _ in 0..20 {
+                    let Ok(parent) = walker.GetParentElement(&cur) else {
+                        break;
+                    };
+                    if parent.CurrentProcessId().ok().map(|p| p as u32) != Some(target.pid) {
+                        break;
+                    }
+                    if parent.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true) {
+                        return None;
+                    }
+                    let p_type = parent.CurrentControlType().map(|c| c.0).unwrap_or(0);
+                    let p_name = parent.CurrentName().map(|s| s.to_string()).unwrap_or_default();
+                    let p_class = parent.CurrentClassName().map(|s| s.to_string()).unwrap_or_default();
+                    let p_dialog = parent
+                        .GetCurrentPropertyValue(UIA_IsDialogPropertyId)
+                        .ok()
+                        .and_then(|v| bool::try_from(&v).ok())
+                        .unwrap_or(false)
+                        || p_class == "#32770";
+                    if p_dialog && dialog_context.is_none() && !p_name.trim().is_empty() {
+                        dialog_context = Some(p_name.clone());
+                    } else if ancestor.is_none() && p_type != uia::control::WINDOW && !p_name.trim().is_empty() {
+                        ancestor = Some(p_name);
+                    }
+                    cur = parent;
+                }
+            }
+            uia::to_focus(
+                control_type,
+                &name,
+                &help_text,
+                ancestor.as_deref(),
+                dialog_context.as_deref(),
+                false,
+            )
+        }
     }
 }

@@ -172,7 +172,13 @@ async def _start_windows_control(hub, path):
     server = await asyncio.start_server(lambda r, w: hub.control(r, w, token=token), "127.0.0.1", 0, limit=256 << 10)
     path = Path(path)
     try:
-        _publish_private(path, json.dumps({"port": server.sockets[0].getsockname()[1], "token": token}))
+        payload = {"port": server.sockets[0].getsockname()[1], "token": token}
+        if sys.platform == "win32":
+            from .windows_private import process_created
+
+            payload["pid"] = os.getpid()
+            payload["created"] = process_created()
+        _publish_private(path, json.dumps(payload))
     except BaseException:
         server.close()
         await server.wait_closed()

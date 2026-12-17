@@ -18,6 +18,7 @@
 //! push to talk does in the macOS app: the brain transcribes it and plans
 //! from what was said.
 
+use std::io::Read;
 use std::time::{Duration, Instant};
 
 use crate::audio;
@@ -168,9 +169,29 @@ enum Request {
     Voice(Vec<u8>),
 }
 
-/// The request from the arguments: text as is, a WAV file converted for the
-/// brain, or a recording. Read before connecting, so a bad file or a missing
-/// microphone fails before anything is shared.
+/// Cap on a WAV stream read from `--voice-file -` (stdin), well above a
+/// MAX_SECONDS mono recording while preventing unbounded allocation.
+const MAX_VOICE_WAV_BYTES: usize = 16 * 1024 * 1024;
+
+/// Read WAV bytes from a file path or `-` (in-memory stdin pipe, no temp file).
+fn read_voice_wav(path: &str, stdin: &mut impl Read) -> Result<Vec<u8>, String> {
+    if path == "-" {
+        let mut bytes = Vec::new();
+        stdin
+            .take((MAX_VOICE_WAV_BYTES + 1) as u64)
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("stdin: {e}"))?;
+        if bytes.len() > MAX_VOICE_WAV_BYTES {
+            return Err("stdin: voice recording exceeds maximum size".into());
+        }
+        return Ok(bytes);
+    }
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
+}
+
+/// The request from the arguments: text as is, a WAV file (or `-` for stdin)
+/// converted for the brain, or a recording. Read before connecting, so a bad
+/// input or a missing microphone fails before anything is shared.
 fn request(
     a: &Args,
     microphone: &mut Option<Microphone>,
@@ -180,9 +201,10 @@ fn request(
         return Ok(Some(Request::Text(text.clone())));
     }
     if let Some(path) = &a.voice_file {
-        let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-        let pcm = audio::to_brain_pcm(&audio::parse_wav(&bytes).map_err(|e| format!("{path}: {e}"))?);
-        output(format!("voice: {:.1} s from {path}", audio::seconds(&pcm)));
+        let label = if path == "-" { "stdin" } else { path.as_str() };
+        let bytes = read_voice_wav(path, &mut std::io::stdin().lock())?;
+        let pcm = audio::to_brain_pcm(&audio::parse_wav(&bytes).map_err(|e| format!("{label}: {e}"))?);
+        output(format!("voice: {:.1} s from {label}", audio::seconds(&pcm)));
         return Ok(Some(Request::Voice(pcm)));
     }
     if let Some(seconds) = a.listen {
@@ -469,6 +491,18 @@ mod tests {
         let a = parse_args(&s(&["--fake", "--voice-file", "/no/such.wav"])).unwrap();
         let err = run("test", &a, fakes::backends(None).0).unwrap_err();
         assert!(err.starts_with("/no/such.wav:"), "{err}");
+    }
+
+    #[test]
+    fn voice_file_dash_reads_wav_from_stdin_with_cap() {
+        let wav = audio::write_wav(&[0u8; 480]);
+        let mut cursor = std::io::Cursor::new(wav.clone());
+        let got = read_voice_wav("-", &mut cursor).unwrap();
+        assert_eq!(got, wav);
+
+        let mut huge = std::io::repeat(0u8);
+        let err = read_voice_wav("-", &mut huge).unwrap_err();
+        assert!(err.contains("maximum size"), "{err}");
     }
 
     #[test]
