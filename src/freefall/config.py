@@ -61,6 +61,7 @@ FREEFALL_ENVS = {
     "FREEFALL_DEXTER_ALLOW_CLEARTEXT": "dexter_allow_cleartext",
 }
 
+DEFAULT_RUNS_DIR = "runs"
 CWD_CONFIG = Path("freefall.toml")
 CONFIG_PATHS = [
     Path.home() / ".config" / "freefall" / "config.toml",
@@ -106,6 +107,7 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         "data_dir",
         "runs_dir",
         "log_sessions",
+        "runs_retention_days",
         # Which display is captured, and the frame guard's allowed box.
         "display",
         "pointer_guard_box",
@@ -280,8 +282,13 @@ class Config:
     reasoning_effort: str = ""
 
     # storage
-    runs_dir: str = "runs"
-    log_sessions: bool = False  # serve: write one JSONL timing log per app session to runs_dir
+    # Session logs (telemetry.py) are off unless log_sessions is true or
+    # --runs-dir is given. Left at the default, runs_dir means the app-managed
+    # folder (%LOCALAPPDATA%\Freefall\runs on Windows, data_dir/runs
+    # elsewhere), never ./runs; a chosen runs_dir is used as given.
+    runs_dir: str = DEFAULT_RUNS_DIR
+    log_sessions: bool = False  # run and serve: write one redacted JSONL log per session
+    runs_retention_days: int = 7  # app-managed folder only; 0 keeps them
     data_dir: str = str(Path.home() / ".freefall")
     # Per-app notes (data_dir/app-notes.json, `freefall notes`): sent to the
     # model only for the app they are written for. False: never sent. A
@@ -477,6 +484,7 @@ def _only_adds_exclusions(cfg: Config, data: dict[str, Any]) -> dict[str, Any]:
 
 def load_config(path: str | Path | None = None, overrides: dict[str, Any] | None = None) -> Config:
     cfg = Config()
+    explicit_runs = False
     paths = [Path(path).expanduser()] if path is not None else CONFIG_PATHS
     for p in paths:
         if path is None and not p.is_file():
@@ -487,6 +495,7 @@ def load_config(path: str | Path | None = None, overrides: dict[str, Any] | None
             if path is None and p == CWD_CONFIG:
                 data = _only_adds_exclusions(cfg, _untrusted(data))
             _apply(cfg, data)
+            explicit_runs |= any(str(k).replace("-", "_") == "runs_dir" for k in data)
         except (OSError, ValueError) as exc:
             detail = exc.strerror if isinstance(exc, OSError) else str(exc)
             raise ConfigError(f"cannot read config {p}: {detail}") from exc
@@ -500,12 +509,21 @@ def load_config(path: str | Path | None = None, overrides: dict[str, Any] | None
             setattr(cfg, name, _coerce(getattr(cfg, name), os.environ[env], env))
     if overrides:
         _apply(cfg, {k: v for k, v in overrides.items() if v is not None})
+    explicit_runs |= os.environ.get("FREEFALL_RUNS_DIR") is not None
+    explicit_runs |= (overrides or {}).get("runs_dir") is not None
+    # Not a field: where runs_dir came from, so the default "runs" is never
+    # taken as a folder the user chose (telemetry.runs_dir_chosen).
+    cfg.runs_dir_explicit = explicit_runs
     # Path("") is the current directory. Only store notes, tasks or logs
     # there if the user chose it explicitly (e.g. ".").
     if not cfg.data_dir.strip():
         raise ConfigError("data_dir cannot be blank (check FREEFALL_DATA_DIR or the config file)")
     if not cfg.runs_dir.strip():
         raise ConfigError("runs_dir cannot be blank (check --runs-dir, FREEFALL_RUNS_DIR or the config file)")
+    if cfg.runs_retention_days < 0:
+        raise ConfigError(
+            "runs_retention_days must be 0 (keep) or more (check FREEFALL_RUNS_RETENTION_DAYS or the config file)"
+        )
     # A zero-length deque silently drops every frame. A turn needs at least one.
     if not 1 <= cfg.ring_size <= sys.maxsize:
         raise ConfigError(

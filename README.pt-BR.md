@@ -39,7 +39,7 @@ A primeira versão lê **texto colado**. A extração automática de páginas e 
 
 O [cliente Windows em Rust](clients/windows/README.pt-BR.md) cuida da bandeja, do microfone, da captura e das permissões. Ele conversa pelo [canal de sessão local](protocol/README.pt-BR.md) com o motor Python no mesmo PC. O motor interpreta o pedido e devolve orientações ou ações ao cliente.
 
-**Privacidade.** A conexão local entre cliente e motor não garante que todo o processamento aconteça no PC. Conforme o modo e o provedor, áudio, texto ou imagens podem sair da máquina. Antes de usar o assistente, confira o provedor e as janelas que podem ser vistas. Para ouvir um texto sem esse fluxo, abra apenas o leitor.
+**Privacidade.** A conexão local entre cliente e motor não garante que todo o processamento aconteça no PC. Conforme o modo e o provedor, áudio, texto ou imagens podem sair da máquina. Antes de usar o assistente, confira o provedor e as janelas que podem ser vistas. Para ouvir um texto sem esse fluxo, abra apenas o leitor. Os registros locais de sessão vêm desligados e, quando ligados, omitem o texto; veja [registros locais](docs/REGISTROS-LOCAIS.pt-BR.md).
 
 ## Ajude a construir
 
