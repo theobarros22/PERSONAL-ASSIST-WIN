@@ -204,7 +204,9 @@ impl Accessibility for WinAx {
             };
             let mut e = self.read(&root, false, 0)?;
             map_rects(&mut e, region, frame);
-            self.last.push(e);
+            if uia::scope_snapshot(&mut e, target.pid, frame) {
+                self.last.push(e);
+            }
         }
         let start = probe::memo_start_time();
         Ok(self.last.iter().map(|e| uia::to_ax(e, &start)).collect())

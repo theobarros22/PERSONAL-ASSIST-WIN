@@ -141,6 +141,22 @@ pub fn is_dialog_element(e: &UiaElement) -> bool {
     e.is_dialog || e.class_name == "#32770"
 }
 
+/// Sanitize before storing the shared snapshot used by both to_ax and locate.
+/// Outside containers can have visible children, but must not contribute names.
+pub fn scope_snapshot(e: &mut UiaElement, pid: u32, frame: [u32; 2]) -> bool {
+    if e.process_id != pid || e.is_password {
+        return false;
+    }
+    let [x, y, w, h] = e.rect;
+    let cx = x.saturating_add(w / 2);
+    let cy = y.saturating_add(h / 2);
+    if w <= 0 || h <= 0 || !(0..i64::from(frame[0])).contains(&cx) || !(0..i64::from(frame[1])).contains(&cy) {
+        e.name.clear();
+    }
+    e.children.retain_mut(|child| scope_snapshot(child, pid, frame));
+    true
+}
+
 /// Title and visible static text inside a dialog, bounded to `MAX_VALUE_CHARS`.
 /// Never descends into password fields.
 pub fn dialog_summary(e: &UiaElement) -> Option<String> {
@@ -713,6 +729,38 @@ mod tests {
         let mut swapped = ok.clone();
         swapped.dialog = Some("Confirm Delete: Delete everything?".into());
         assert!(locate(std::slice::from_ref(&dialog), &swapped, &start, me).is_none());
+    }
+
+    #[test]
+    fn scoped_dialog_excludes_foreign_subtrees_and_hidden_names_before_lookup() {
+        let me = TargetBinding {
+            pid: 10,
+            start_time: 99,
+        };
+        let start = |_| Some(99);
+        let node = |control_type, name: &str| UiaElement {
+            control_type,
+            process_id: 10,
+            name: name.into(),
+            rect: [1, 1, 20, 20],
+            is_enabled: true,
+            ..Default::default()
+        };
+        let mut dialog = node(control::WINDOW, "Confirm");
+        dialog.is_dialog = true;
+        let mut foreign = node(control::TEXT, "foreign");
+        foreign.process_id = 11;
+        foreign.children.push(node(control::TEXT, "embedded"));
+        let mut hidden = node(control::TEXT, "hidden");
+        hidden.rect[0] = 500;
+        hidden.children.push(node(control::BUTTON, ""));
+        dialog.children = vec![foreign, hidden];
+        assert!(scope_snapshot(&mut dialog, me.pid, [100, 100]));
+        let (table, _) = element_table(&[to_ax(&dialog, &start)], me, [100, 100]);
+        let button = table.iter().find(|e| e.role == "button").unwrap();
+        assert_eq!(button.dialog.as_deref(), Some("Confirm"));
+        assert!(button.ancestor.is_none());
+        assert!(locate(&[dialog], button, &start, me).is_some());
     }
 
     #[test]
