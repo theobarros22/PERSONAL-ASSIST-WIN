@@ -11,4 +11,4 @@ This is the Personal Assist Win development repository. Respond in Brazilian Por
 5. Run the Python and Rust tests described in the README. Check CI and document failures, skips and outstanding hardware checks.
 6. Intelligent Reading L1 already exists. [Start with this assignment](docs/superpowers/plans/leitura-inteligente/PROMPT-COMPLETO-CLAUDE-CODE-L1.md). Do not recreate the reader.
 
-If access to the private repository fails, report the blocker. Do not switch to another repository to work around it.
+If access to the repository fails, report the blocker. Do not switch to another repository to work around it.
