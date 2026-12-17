@@ -11,7 +11,7 @@ import time
 from ctypes import wintypes
 
 from .._win32 import OUR_TAG, ensure_dpi_aware
-from .events import SCROLL_PX_PER_LINE, OSEvent
+from .events import OSEvent
 
 INPUT_MOUSE = 0
 INPUT_KEYBOARD = 1
@@ -33,16 +33,17 @@ KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_UNICODE = 0x0004
 
 WHEEL_DELTA = 120
+NOTCH_PX = 120  # clients/core plan::NOTCH_PX
 
 
-def wheel_notches(lines: int) -> int:
-    """Wheel notches for `lines` scroll lines of SCROLL_PX_PER_LINE pixels.
-    One Windows notch (WHEEL_DELTA) scrolls 3 lines by default, 120 px of the
-    screenshot, as in the Windows client (clients/core plan::scroll_notches):
-    the nearest whole notch, at least one, sign kept."""
-    px = abs(lines) * SCROLL_PX_PER_LINE
-    n = max(1, px // WHEEL_DELTA + (px % WHEEL_DELTA >= WHEEL_DELTA // 2)) if lines else 0
-    return -n if lines < 0 else n
+def wheel_notches(px: int) -> int:
+    """Wheel notches for a scroll distance in screenshot pixels, as in the
+    Windows client (clients/core plan::scroll_notches): the nearest whole
+    notch, at least one, sign kept. From pixels, not lines: rounding twice
+    turned 180 px into one notch instead of two."""
+    d = abs(px)
+    n = max(1, d // NOTCH_PX + (d % NOTCH_PX >= NOTCH_PX // 2)) if px else 0
+    return -n if px < 0 else n
 
 
 SM_XVIRTUALSCREEN = 76
@@ -249,13 +250,12 @@ class WindowsBackend:
                     raise ValueError(f"unknown mouse button {e.button!r}")
                 inputs.append(_mouse_input(BUTTON_UP[e.button]))
             elif e.kind == "scroll":
-                # OSEvent scroll deltas are CGEvent line units: vertical negative
-                # = down (Windows wheel negative = down), horizontal positive =
-                # left (Windows HWHEEL positive = right).
-                if e.dy:
-                    inputs.append(_mouse_input(MOUSEEVENTF_WHEEL, data=wheel_notches(e.dy) * WHEEL_DELTA))
-                if e.dx:
-                    inputs.append(_mouse_input(MOUSEEVENTF_HWHEEL, data=-wheel_notches(e.dx) * WHEEL_DELTA))
+                # px_dy > 0 is down and px_dx > 0 right; the Windows wheel is
+                # negative for down and positive for right.
+                if e.px_dy:
+                    inputs.append(_mouse_input(MOUSEEVENTF_WHEEL, data=-wheel_notches(e.px_dy) * WHEEL_DELTA))
+                if e.px_dx:
+                    inputs.append(_mouse_input(MOUSEEVENTF_HWHEEL, data=wheel_notches(e.px_dx) * WHEEL_DELTA))
             self._dispatch(inputs)
             return
         if e.kind in {"key_down", "key_up"}:

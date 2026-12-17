@@ -98,13 +98,13 @@ def test_scroll_directions_and_wheel_units(backend):
     from freefall.act.events import OSEvent
 
     b, sent = backend
-    b.post(OSEvent("scroll", 10, 20, dx=-2, dy=-3))  # CG: dy -3 = down, dx -2 = right
+    b.post(OSEvent("scroll", 10, 20, px_dx=80, px_dy=120))  # down and right
     inputs = sent[-1]
     assert inputs[0].mi.dwFlags & W.MOUSEEVENTF_MOVE
     wheels = [i for i in inputs if i.mi.dwFlags in {W.MOUSEEVENTF_WHEEL, W.MOUSEEVENTF_HWHEEL}]
     assert [i.mi.dwFlags for i in wheels] == [W.MOUSEEVENTF_WHEEL, W.MOUSEEVENTF_HWHEEL]
-    # 3 lines of 40 px = 120 px = one notch down; 2 lines = 80 px rounds to
-    # one notch right. One notch is 120 px, as in the Windows client.
+    # 120 px = one notch down; 80 px rounds to one notch right. One notch is
+    # 120 px, as in the Windows client.
     assert signed32(wheels[0].mi.mouseData) == -120
     assert signed32(wheels[1].mi.mouseData) == 120
 
@@ -112,8 +112,20 @@ def test_scroll_directions_and_wheel_units(backend):
 def test_wheel_notches_match_the_windows_client():
     from freefall.act.windows import wheel_notches
 
-    # lines of 40 px -> nearest 120 px notch, at least one (plan::scroll_notches)
-    assert [wheel_notches(n) for n in (0, 1, -1, 2, 3, 4, 5, -9, 30)] == [0, 1, -1, 1, 1, 1, 2, -3, 10]
+    # the cases of plan::scroll_notches: nearest 120 px notch, at least one
+    assert [wheel_notches(n) for n in (0, 360, -120, 1, -2, 179, 180, -180)] == [0, 3, -1, 1, -1, 1, 2, -2]
+
+
+@pytest.mark.parametrize(("px", "data"), [(180, -240), (420, -480), (-180, 240), (360, -360), (3, -120)])
+def test_scroll_command_is_rounded_once_from_pixels(backend, px, data):
+    from freefall.act.events import HeldState, plan_events
+    from freefall.commands import parse_line
+
+    b, sent = backend
+    mapping = SimpleNamespace(to_global=lambda x, y: (x, y))
+    for e in plan_events(parse_line(f"scroll 10 10 0 {px}"), mapping, HeldState()):
+        b.post(e)
+    assert signed32(sent[-1][-1].mi.mouseData) == data
 
 
 def test_key_events_use_virtual_keys_scan_codes_and_tags(backend):

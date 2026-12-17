@@ -24,6 +24,10 @@ class OSEvent:
     dx: int = 0
     dy: int = 0
     ms: int = 0
+    # scroll only: the distance asked, in screenshot pixels (> 0 right / down).
+    # dx/dy are the same distance already rounded to CGEvent lines.
+    px_dx: int = 0
+    px_dy: int = 0
 
     def describe(self) -> str:
         if self.kind in {"mouse_move", "mouse_down", "mouse_up", "mouse_drag"}:
@@ -115,7 +119,10 @@ def plan_events(cmd: Command, mapping: Mapping | None, held: HeldState) -> list[
             lines_y = -1 if a["dy"] > 0 else 1
         if a["dx"] and lines_x == 0:
             lines_x = -1 if a["dx"] > 0 else 1
-        return [OSEvent("mouse_move", x, y, flags=f), OSEvent("scroll", x, y, dx=lines_x, dy=lines_y, flags=f)]
+        return [
+            OSEvent("mouse_move", x, y, flags=f),
+            OSEvent("scroll", x, y, dx=lines_x, dy=lines_y, px_dx=a["dx"], px_dy=a["dy"], flags=f),
+        ]
 
     if v == "type":
         text = a["text"]
