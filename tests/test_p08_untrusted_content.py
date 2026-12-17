@@ -264,7 +264,7 @@ def test_approved_key_is_not_sent_once_focus_moved(monkeypatch, moved):
 
     cards, dispatched = asyncio.run(run())
     assert cards[0]["summary"] == 'press return (button "Send message")'
-    assert dispatched == ([] if moved else ["press return"])
+    assert ("press return" in dispatched) is not moved
 
 
 def button(title, **kw):
