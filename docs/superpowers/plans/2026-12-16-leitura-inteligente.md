@@ -2,7 +2,7 @@
 
 **English** · [Português (Brasil)](2026-12-16-leitura-inteligente.pt-BR.md)
 
-# Leitura Inteligente • PERSONAL-ASSIST-WIN Implementation Plan
+# Leitura Inteligente • Skydiver for Windows Implementation Plan
 
 **Goal** — Allow a person to listen to a lesson, step away from the screen, return to the right passage, and review what they learned. The first target is Windows with local voice in Brazilian Portuguese and English. The experience must work entirely via keyboard and coexist with a screen reader.
 

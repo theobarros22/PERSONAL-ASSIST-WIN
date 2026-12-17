@@ -1,14 +1,14 @@
 [English](README.md) · **Português (Brasil)**
 
-# Identidade visual do Personal Assist Win
+# Identidade visual do Skydiver for Windows
 
 [Voltar à apresentação](../../README.pt-BR.md)
 
-![Personal Assist Win. Sua voz, sua tela, no seu ritmo.](capa.svg)
+![Skydiver for Windows. Sua voz, sua tela, no seu ritmo.](capa.svg)
 
 | Símbolo | Uso | Desenho |
 | --- | --- | --- |
-| <img src="personal-assist-win.svg" width="80" alt="P em forma de balão com onda sonora"> | [Assistente](personal-assist-win.svg) | O P forma um balão de conversa. As três barras representam a voz. |
+| <img src="skydiver-for-windows.svg" width="80" alt="P em forma de balão com onda sonora"> | [Assistente](skydiver-for-windows.svg) | O P forma um balão de conversa. As três barras representam a voz. |
 | <img src="leitor.svg" width="80" alt="Livro aberto com três ondas de fala"> | [Leitura Inteligente](leitor.svg) | O livro aberto e o contraste em âmbar distinguem o leitor do assistente. |
 
 Os pictogramas de [leitura](leitura.svg), [voz](voz.svg), [tela](tela.svg) e [controle](controle.svg) acompanham rótulos escritos. Quando o texto já contém o significado, use `alt=""` no ícone. Quando a figura for o único conteúdo de um link, descreva o destino.

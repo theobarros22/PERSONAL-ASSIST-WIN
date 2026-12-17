@@ -1,8 +1,8 @@
-![Personal Assist Win para Windows x64. Sua voz, sua tela, no seu ritmo.](docs/identidade/capa.svg)
+![Skydiver for Windows (x64). Sua voz, sua tela, no seu ritmo.](docs/identidade/capa.svg)
 
 [English](README.md) · **Português (Brasil)**
 
-# Personal Assist Win
+# Skydiver for Windows
 
 **Ouça um texto enquanto estuda, faça uma pergunta por voz ou peça orientação sobre uma janela do Windows.** Você pode usar o leitor sozinho ou abrir o assistente pela bandeja do sistema.
 
@@ -57,9 +57,11 @@ Uma boa primeira contribuição pode ser testar se o leitor permite retomar uma 
 
 Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC com as ferramentas de compilação C++ e Windows SDK. Execute no disco de projetos, em uma pasta nova.
 
+Se já tem um clone, mantenha a pasta e execute `git remote set-url origin https://github.com/theobarros22/skydiver-for-windows.git` para atualizar o remoto. A instalação do pacote Python oferece o comando `skydiver-for-windows` e mantém o comando anterior `personal-assist-win`. O MSI preserva a pasta de instalação por compatibilidade.
+
 ```powershell
-git clone https://github.com/theobarros22/PERSONAL-ASSIST-WIN.git
-Set-Location PERSONAL-ASSIST-WIN
+git clone https://github.com/theobarros22/skydiver-for-windows.git
+Set-Location skydiver-for-windows
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\python.exe scripts/windows_lock.py check-lock --target windows
@@ -102,7 +104,7 @@ O MSI instala o cliente e o motor. O leitor L1 é um executável separado. Os no
 
 ## Licença e créditos
 
-O Personal Assist Win é criado por [Theo Barros](https://github.com/theobarros22) e foi construído a partir do [Freefall](https://github.com/walidboulanouar/freefall), de Walid Boulanouar e colaboradores. É um projeto separado, não uma versão oficial do Freefall.
+O Skydiver for Windows é criado por [Theo Barros](https://github.com/theobarros22) e foi construído a partir do [Freefall](https://github.com/walidboulanouar/freefall), de Walid Boulanouar e colaboradores. É um projeto separado, não uma versão oficial do Freefall.
 
 Você pode usar, modificar e redistribuir o código, inclusive comercialmente. Mantenha as linhas de copyright e o texto MIT do arquivo [LICENSE](LICENSE) em toda cópia ou parte substancial. Se publicar algo baseado neste projeto, pedimos também (como cortesia, não como condição da licença) um link para este repositório e para o Freefall.
 

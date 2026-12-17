@@ -116,7 +116,7 @@ pub fn run(args: TrayArgs) -> Result<(), String> {
         let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             w!("FreefallTray"),
-            w!("Personal Assist Win"),
+            w!("Skydiver for Windows"),
             WS_OVERLAPPED,
             0,
             0,
@@ -129,7 +129,7 @@ pub fn run(args: TrayArgs) -> Result<(), String> {
         )
         .map_err(|e| format!("tray window: {e}"))?;
         RegisterHotKey(Some(hwnd), HOTKEY_ID, MOD_CONTROL | MOD_NOREPEAT, VK_SPACE.0 as u32).map_err(|e| {
-            format!("Ctrl+Space is taken by another program (or another Personal Assist Win tray is running): {e}")
+            format!("Ctrl+Space is taken by another program (or another Skydiver for Windows tray is running): {e}")
         })?;
         let provider = args
             .provider
@@ -305,7 +305,7 @@ fn icon(app: &App, op: windows::Win32::UI::Shell::NOTIFY_ICON_MESSAGE, info: Opt
     if let Some(text) = info {
         data.uFlags |= NIF_INFO;
         data.dwInfoFlags = NIIF_INFO;
-        fill(&mut data.szInfoTitle, "Personal Assist Win");
+        fill(&mut data.szInfoTitle, "Skydiver for Windows");
         fill(&mut data.szInfo, text);
     }
     // SAFETY: `data` is fully initialized and lives for the call.
@@ -519,7 +519,7 @@ fn menu(app: &mut App) {
             let _ = AppendMenuW(m, flags, id, PCWSTR(label.as_ptr()));
         }
         let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(m, MF_STRING, CMD_QUIT, w!("Quit Personal Assist Win"));
+        let _ = AppendMenuW(m, MF_STRING, CMD_QUIT, w!("Quit Skydiver for Windows"));
         let mut at = POINT::default();
         let _ = GetCursorPos(&mut at);
         let _ = SetForegroundWindow(app.hwnd);

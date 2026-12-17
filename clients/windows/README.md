@@ -1,6 +1,6 @@
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-# Personal Assist Win
+# Skydiver for Windows
 
 The Windows client: the shared Rust core (`../core`) plus real Windows
 backends. One binary, `freefall-windows`, talks to the brain over the loopback
@@ -104,7 +104,7 @@ the agent) applies while commands run or the agent holds a key or button,
 and not in background or guide mode: the rest of the
 batch never runs and held keys are let go.
 
-Esc twice may not reach Personal Assist Win while a window running as administrator
+Esc twice may not reach Skydiver for Windows while a window running as administrator
 has focus: Windows does not pass input meant for an elevated window to a
 non-elevated process's hooks. Click a normal window first, or close the
 terminal running `freefall-windows`. The client says so before the first frame.
@@ -117,7 +117,7 @@ out of screen capture, so the brain never sees it. It shows the agent's own
 pointer with a small tag ("Clicking", "Typing", "Needs your OK", "Done") and,
 when a question is waiting, a card with **Approve** and **Deny**.
 
-- `--mode drive` asks once, before anything is shared: "Let Personal Assist Win use your
+- `--mode drive` asks once, before anything is shared: "Let Skydiver for Windows use your
   mouse and keyboard until this run ends?" No answer in 30 seconds, Deny or
   Esc twice ends the run with nothing shared and nothing touched.
 - Each risky step the brain flags (`confirm.request`: sending, deleting,

@@ -1,8 +1,8 @@
-![Personal Assist Win for Windows x64. Your voice, your screen, your pace.](docs/identidade/cover.svg)
+![Skydiver for Windows (x64). Your voice, your screen, your pace.](docs/identidade/cover.svg)
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-# Personal Assist Win
+# Skydiver for Windows
 
 **Listen to a lesson, ask a question by voice, or get help finding a command in a Windows app.** Open the reader on its own, or use the assistant from the system tray.
 
@@ -57,9 +57,11 @@ Try resuming a lesson without losing your place, describe where setup became con
 
 Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC, the C++ build tools and the Windows SDK. Work in a new directory on a data drive.
 
+Existing clones can keep their folder. Run `git remote set-url origin https://github.com/theobarros22/skydiver-for-windows.git` to update the remote. The command `skydiver-for-windows` is available after installing the Python package. The previous `personal-assist-win` command remains available. The MSI keeps its existing installation folder for compatibility.
+
 ```powershell
-git clone https://github.com/theobarros22/PERSONAL-ASSIST-WIN.git
-Set-Location PERSONAL-ASSIST-WIN
+git clone https://github.com/theobarros22/skydiver-for-windows.git
+Set-Location skydiver-for-windows
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\python.exe scripts/windows_lock.py check-lock --target windows
@@ -100,7 +102,7 @@ With the default output directory, open `clients\target\release\freefall-reader.
 
 ## License and credits
 
-Personal Assist Win is created by [Theo Barros](https://github.com/theobarros22) and builds on [Freefall](https://github.com/walidboulanouar/freefall), by Walid Boulanouar and contributors. It is a separate project, not an official Freefall release.
+Skydiver for Windows is created by [Theo Barros](https://github.com/theobarros22) and builds on [Freefall](https://github.com/walidboulanouar/freefall), by Walid Boulanouar and contributors. It is a separate project, not an official Freefall release.
 
 You can use, change and redistribute the code, including commercially. Keep the copyright lines and the MIT text from [LICENSE](LICENSE) in every copy or substantial portion. If you publish something based on this project, we also ask (as a courtesy, not a license condition) that you link back to this repository and to Freefall.
 

@@ -39,7 +39,7 @@ use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
 use crate::consent_ui::Screen;
 
-const AGENT: &str = "Personal Assist Win";
+const AGENT: &str = "Skydiver for Windows";
 
 /// What the overlay thread is told (reach-core's `Event`, the overlay's part).
 #[allow(dead_code)] // UserPause: reach's "you have control"; Freefall stops instead

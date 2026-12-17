@@ -4,7 +4,7 @@ Nothing here runs on its own. The app (or `freefall update ...`) calls it only
 after the user asked: "Check for Updates..." or the opt-in daily check.
 
 What a check sends: one GET to the GitHub releases API with two headers,
-`Accept` and `User-Agent: Personal-Assist-Win-update-check`. No cookies, no auth, no
+`Accept` and `User-Agent: skydiver-for-windows-update-check`. No cookies, no auth, no
 body, no machine or user id. A download adds GETs for the signed manifest,
 its signature and the installer, all from the same public release.
 
@@ -19,7 +19,7 @@ What makes an update trusted:
    match the manifest before the file is kept.
 4. Every request and every redirect goes over HTTPS to a GitHub host only.
 
-Release feed for Personal Assist Win.
+Release feed for Skydiver for Windows.
 """
 
 from __future__ import annotations
@@ -41,8 +41,8 @@ from typing import Callable
 from urllib.parse import urljoin, urlsplit
 
 # Project release feed. Only signed manifests are accepted.
-FEED_REPO = "theobarros22/PERSONAL-ASSIST-WIN"
-USER_AGENT = "Personal-Assist-Win-update-check"
+FEED_REPO = "theobarros22/skydiver-for-windows"
+USER_AGENT = "skydiver-for-windows-update-check"
 TIMEOUT = 10.0  # seconds per connect and per read
 MANIFEST_NAME = "freefall-update.json"
 SIGNATURE_NAME = MANIFEST_NAME + ".sig"

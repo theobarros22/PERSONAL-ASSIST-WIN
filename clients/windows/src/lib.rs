@@ -49,9 +49,9 @@ pub fn disclosure(a: &Args) -> String {
         None => "your full screen (display 1)".into(),
     };
     format!(
-        "Personal Assist Win is sharing {what} with the brain at {} until this run ends. \
+        "Skydiver for Windows is sharing {what} with the brain at {} until this run ends. \
          Windows draws a yellow border around what is shared. Press Esc twice to stop everything. \
-         Esc twice may not reach Personal Assist Win while a window running as administrator has focus; \
+         Esc twice may not reach Skydiver for Windows while a window running as administrator has focus; \
          click another window first, or close this terminal to stop.",
         a.brain
     )

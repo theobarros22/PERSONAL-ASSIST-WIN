@@ -145,7 +145,7 @@ impl Talk {
             Talk::Listening { .. } => "listening: let go to send",
             Talk::Working => "working: Esc twice stops it",
         };
-        format!("Personal Assist Win ({}) {state}", mode_label(mode))
+        format!("Skydiver for Windows ({}) {state}", mode_label(mode))
     }
 }
 
@@ -349,7 +349,7 @@ mod tests {
         assert_eq!(
             summary(
                 "",
-                "Personal Assist Win is sharing...\nerror: voice: No speech heard\n",
+                "Skydiver for Windows is sharing...\nerror: voice: No speech heard\n",
                 false,
                 255
             ),

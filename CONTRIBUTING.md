@@ -1,6 +1,6 @@
 **English** · [Português (Brasil)](CONTRIBUTING.pt-BR.md)
 
-# Contribute to Personal Assist Win
+# Contribute to Skydiver for Windows
 
 Want to make a lesson easier to follow or help the assistant recognize when a task has actually finished? A reproducible observation is as welcome as a code change. We test on Windows x64. English and Brazilian Portuguese are both welcome.
 
@@ -13,7 +13,7 @@ Want to make a lesson easier to follow or help the assistant recognize when a ta
 | Documentation | Follow [setup](README.md#set-up-a-development-environment) in a new directory on a data drive. | The first unclear step, how you understood it and wording that would have helped. |
 | Regression tests | Pick an open case in the [Windows inventory](docs/CASOS-WINDOWS.md). Search for existing tests and agree on scope before starting. | The case ID, trigger, expected result, synthetic reproduction and a test that catches the regression. |
 
-Check [issues](https://github.com/theobarros22/PERSONAL-ASSIST-WIN/issues) and [open pull requests](https://github.com/theobarros22/PERSONAL-ASSIST-WIN/pulls) first. If someone is already working on a case, offer to reproduce it independently. For a feature idea, describe the problem and how we could tell it was solved.
+Check [issues](https://github.com/theobarros22/skydiver-for-windows/issues) and [open pull requests](https://github.com/theobarros22/skydiver-for-windows/pulls) first. If someone is already working on a case, offer to reproduce it independently. For a feature idea, describe the problem and how we could tell it was solved.
 
 ## Report a problem
 

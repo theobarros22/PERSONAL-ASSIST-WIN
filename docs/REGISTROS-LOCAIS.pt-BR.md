@@ -26,7 +26,7 @@ A pasta não depende mais de onde o comando foi iniciado. `./runs` só é usada 
 
 Números, booleanos e rótulos fixos, como `status`, `mode`, `provider` e `backend`. Um comando guarda só o verbo (`type`, `click`). Texto digitado, pedidos de tarefa, prompts, respostas do modelo, respostas faladas, erros, caminhos e textos de configuração viram `"[redacted]"`. Quadros, áudio e teclas nunca foram gravados.
 
-**Replay:** `personal-assist-win replay` continua mostrando turnos, status e a tabela de tempos. O texto que aparecia antes (resposta do modelo, resumo da execução, linha completa do comando) agora aparece como `[redacted]` ou só como o verbo. Sem argumento, o replay abre o registro mais recente do `runs_dir` escolhido ou da pasta gerida.
+**Replay:** `skydiver-for-windows replay` continua mostrando turnos, status e a tabela de tempos. O texto que aparecia antes (resposta do modelo, resumo da execução, linha completa do comando) agora aparece como `[redacted]` ou só como o verbo. Sem argumento, o replay abre o registro mais recente do `runs_dir` escolhido ou da pasta gerida.
 
 ## Permissões no Windows
 

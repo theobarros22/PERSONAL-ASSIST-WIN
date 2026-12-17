@@ -8,7 +8,7 @@ to Program Files and added bin\\ to PATH, so to a new user it looked like
 nothing happened. The installer now shows the license, its progress and a
 last page that names the install folder; a Start menu entry starts the brain
 and asks for tasks through a cmd launcher (no new program); and Apps and
-features lists Personal Assist Win. The CI msi jobs install the built MSI,
+features lists Skydiver for Windows. The CI msi jobs install the built MSI,
 check all of that and remove it (check-msi.ps1). These tests read the files;
 the MSI is built and installed on Windows in CI.
 """
@@ -38,8 +38,12 @@ def test_the_package_keeps_its_identity():
     pkg = wxs().find(f"{W}Package")
     # Keep this product identity stable for future Windows upgrades.
     assert pkg.get("UpgradeCode") == "02CDA7E8-0469-4AC6-BDCE-9B3011C68ACF"
-    assert pkg.get("Scope") == "perMachine" and pkg.get("Name") == pkg.get("Manufacturer") == "Personal Assist Win"
+    assert pkg.get("Scope") == "perMachine" and pkg.get("Name") == pkg.get("Manufacturer") == "Skydiver for Windows"
     assert pkg.find(f"{W}MajorUpgrade") is not None
+    folder = pkg.find(f".//{W}Directory[@Id='INSTALLFOLDER']")
+    assert folder.get("Name") == "Personal Assist Win"
+    assert 'Join-Path $env:ProgramFiles "Personal Assist Win"' in CHECK
+    assert 'Test-Path -LiteralPath $InstallDir' in CHECK
 
 
 def test_a_start_menu_entry_runs_the_launcher():
@@ -48,7 +52,7 @@ def test_a_start_menu_entry_runs_the_launcher():
     assert len(menu) == 1
     (comp,) = menu[0].findall(f"{W}Component")
     (link,) = comp.findall(f"{W}Shortcut")
-    assert link.get("Name") == "Personal Assist Win" and link.get("Target") == "[INSTALLFOLDER]freefall.cmd"
+    assert link.get("Name") == "Skydiver for Windows" and link.get("Target") == "[INSTALLFOLDER]freefall.cmd"
     assert link.get("WorkingDirectory") == "INSTALLFOLDER"
     key = comp.find(f"{W}RegistryValue")
     assert key.get("KeyPath") == "yes" and key.get("Root") == "HKCU"  # ICE43
@@ -71,8 +75,8 @@ def test_the_installer_has_pages_and_says_where_freefall_went():
 def test_apps_and_features_lists_it_with_links_and_no_modify():
     pkg = wxs().find(f"{W}Package")
     props = {p.get("Id"): p.get("Value") for p in pkg.findall(f"{W}Property")}
-    assert props["ARPURLINFOABOUT"] == "https://github.com/theobarros22/PERSONAL-ASSIST-WIN"
-    assert props["ARPHELPLINK"] == "https://github.com/theobarros22/PERSONAL-ASSIST-WIN/issues"
+    assert props["ARPURLINFOABOUT"] == "https://github.com/theobarros22/skydiver-for-windows"
+    assert props["ARPHELPLINK"] == "https://github.com/theobarros22/skydiver-for-windows/issues"
     # No Modify button: WixUI_Minimal sets ARPNOMODIFY=1 (and so must not be
     # set here, see below); check-msi.ps1 sees the result on Windows.
     assert pkg.find(f"{UI}WixUI").get("Id") == "WixUI_Minimal"
@@ -174,7 +178,7 @@ def test_the_launcher_starts_the_brain_once_and_runs_tasks_in_dry_run():
     # Says plainly, before anything, that the Windows preview does not act yet.
     notice = START.index("It does not click or type yet.")
     assert notice < START.index('"%CLIENT%"') and "plans each task and shows what it would do" in START
-    assert 'start "Personal Assist Win brain" /min "%HERE%freefall-brain.cmd"' in body
+    assert 'start "Skydiver for Windows brain" /min "%HERE%freefall-brain.cmd"' in body
     # A typed task stays text: delayed expansion, quotes dropped, one argument.
     assert "setlocal EnableDelayedExpansion" in body and 'set "TASK=!TASK:"=!"' in body
     assert '"!CLIENT!" --text "!TASK!"' in body
@@ -184,15 +188,16 @@ def test_the_launcher_starts_the_brain_once_and_runs_tasks_in_dry_run():
 def test_ci_install_check_and_remove_the_msi():
     for name, text in WORKFLOWS.items():
         job = re.search(r"(?ms)^  msi:\n(.*?)(?=^  [\w-]+:\n|\Z)", text).group(1)
+        assert "skydiver-for-windows-*-x64.msi" in job
         assert job.index("build-msi.ps1") < job.index("check-msi.ps1"), name
     for needle in (
-        'DisplayName -ceq "Personal Assist Win"',
-        "Start Menu\\Programs\\Personal Assist Win.lnk",
+        'DisplayName -ceq "Skydiver for Windows"',
+        "Start Menu\\Programs\\Skydiver for Windows.lnk",
         'Join-Path $InstallDir "freefall.cmd"',
         "/qn",
         "/l*v",
         "-notin @(0, 3010, 1641)",
-        "still lists Personal Assist Win after uninstall",
+        "still lists Skydiver for Windows after uninstall",
         "is still there after uninstall",
         "import freefall.cli, pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities",
     ):

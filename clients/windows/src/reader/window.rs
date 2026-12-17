@@ -799,7 +799,7 @@ fn open() -> windows::core::Result<()> {
         let hwnd = CreateWindowExW(
             WS_EX_CONTROLPARENT,
             class,
-            w!("Leitura Inteligente - PERSONAL-ASSIST-WIN"),
+            w!("Leitura Inteligente - Skydiver for Windows"),
             WS_OVERLAPPEDWINDOW,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -820,7 +820,14 @@ fn open() -> windows::core::Result<()> {
         // Creation order is the tab order, and each label right before its
         // control gives the control its accessible name.
         let c = Controls {
-            title: child(hwnd, label, "PERSONAL-ASSIST-WIN · Leitura Inteligente", 0, 0, ID_TITLE)?,
+            title: child(
+                hwnd,
+                label,
+                "Skydiver for Windows · Leitura Inteligente",
+                0,
+                0,
+                ID_TITLE,
+            )?,
             text_label: child(
                 hwnd,
                 label,

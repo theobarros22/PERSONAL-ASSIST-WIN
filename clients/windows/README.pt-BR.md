@@ -1,6 +1,6 @@
 [English](README.md) · **Português (Brasil)**
 
-# Personal Assist Win
+# Skydiver for Windows
 
 O cliente Windows: o núcleo Rust compartilhado (`../core`) mais backends reais
 do Windows. Um único binário, `freefall-windows`, conversa com o brain pelo
@@ -106,7 +106,7 @@ o agente) se aplica enquanto comandos são executados ou o agente mantém uma te
 e não nos modos segundo plano ou guia: o restante do
 lote nunca é executado e as teclas mantidas pressionadas são soltas.
 
-Esc duas vezes pode não chegar ao Personal Assist Win enquanto uma janela executando como administrador
+Esc duas vezes pode não chegar ao Skydiver for Windows enquanto uma janela executando como administrador
 tiver o foco: o Windows não repassa a entrada destinada a uma janela elevada para os hooks
 de um processo não elevado. Clique primeiro em uma janela normal ou feche o
 terminal que está executando `freefall-windows`. O cliente avisa sobre isso antes do primeiro quadro.
@@ -119,7 +119,7 @@ fora da captura de tela, de modo que o brain nunca a vê. Ela mostra o próprio 
 agente com um pequeno rótulo ("Clicando", "Digitando", "Precisa do seu OK", "Concluído") e,
 quando uma pergunta está aguardando, um cartão com **Aprovar** e **Negar**.
 
-- `--mode drive` pergunta uma vez, antes de qualquer coisa ser compartilhada: "Permitir que o Personal Assist Win use seu
+- `--mode drive` pergunta uma vez, antes de qualquer coisa ser compartilhada: "Permitir que o Skydiver for Windows use seu
   mouse e teclado até o fim desta execução?" Sem resposta em 30 segundos, Negar ou
   Esc duas vezes encerra a execução sem nada compartilhado e sem nada tocado.
 - Cada passo arriscado que o brain sinaliza (`confirm.request`: enviar, excluir,

@@ -2,7 +2,7 @@
 
 [English](2026-12-16-leitura-inteligente.md) · **Português (Brasil)**
 
-# Leitura Inteligente • Plano de implementação do PERSONAL-ASSIST-WIN
+# Leitura Inteligente • Plano de implementação do Skydiver for Windows
 
 **Objetivo** — Permitir que uma pessoa ouça uma aula, se afaste da tela, volte ao trecho certo e revise o que aprendeu. O primeiro alvo é Windows com voz local em português brasileiro e inglês. A experiência deve funcionar inteiramente por teclado e coexistir com leitor de tela.
 

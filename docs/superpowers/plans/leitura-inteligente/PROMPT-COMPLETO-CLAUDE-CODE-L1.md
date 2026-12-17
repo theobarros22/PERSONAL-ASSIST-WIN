@@ -7,7 +7,7 @@
 L1 already exists in the Windows client. Use the block below to complete validation.
 
 ```text
-# MISSION — VALIDATE PERSONAL-ASSIST-WIN L1 INTELLIGENT READING
+# MISSION — VALIDATE Skydiver for Windows L1 INTELLIGENT READING
 
 Work in Brazilian Portuguese. The reader is already on main.
 Read docs/WINDOWS.md and check the existing code.
@@ -28,7 +28,7 @@ document the blocker and proceed with the remaining cases.
 --------------------------------------------------
 
 MAIN REPOSITORY
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN
+https://github.com/theobarros22/skydiver-for-windows
 
 WORKING BASE
 origin/main of this repository. Record the SHA actually tested.
@@ -36,19 +36,19 @@ origin/main of this repository. Record the SHA actually tested.
 Read the documents below in full before starting.
 
 01. COMPLETE IMPLEMENTATION PLAN
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/2026-12-16-leitura-inteligente.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/2026-12-16-leitura-inteligente.md
 
 02. TECHNICAL GUIDE FOR THE FIRST IMPLEMENTATION
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/PR01.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/leitura-inteligente/PR01.md
 
 03. TESTING AND VALIDATION MATRIX
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/VALIDACAO.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/leitura-inteligente/VALIDACAO.md
 
 04. MISSION SUMMARY
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/PROMPT-EXECUTOR.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/leitura-inteligente/PROMPT-EXECUTOR.md
 
 05. CONTEXT AND COORDINATION BETWEEN AGENTS
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/AVISO-CLAUDE-CODE.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/leitura-inteligente/AVISO-CLAUDE-CODE.md
 
 Use the versions from main under docs/superpowers/plans/ for the
 current work. PR01 is the specification of the already existing feature.
@@ -58,7 +58,7 @@ Follow the current validation instructions and record the evidence.
 2. PRODUCT VISION
 --------------------------------------------------
 
-PERSONAL-ASSIST-WIN is a personal artificial intelligence assistant
+Skydiver for Windows is a personal artificial intelligence assistant
 that operates directly on the user's computer.
 
 We are expanding its capabilities to turn the application
@@ -350,7 +350,7 @@ Prioritize ease of use and low cognitive load.
 Conceptual reference:
 
 ┌───────────────────────────────────────────────────┐
-│ PERSONAL-ASSIST-WIN                 Leitura Inteligente│
+│ Skydiver for Windows                Leitura Inteligente│
 ├───────────────────────────────────────────────────┤
 │                                                   │
 │ Texto da aula                                     │

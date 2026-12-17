@@ -4,4 +4,4 @@
 
 # Executor assignment
 
-Read the [full prompt](PROMPT-COMPLETO-CLAUDE-CODE-L1.md) and [acceptance matrix](VALIDACAO.md). Work only on PERSONAL-ASSIST-WIN. Verify L1 before starting new implementation. Document evidence and remaining work without exposing personal content.
+Read the [full prompt](PROMPT-COMPLETO-CLAUDE-CODE-L1.md) and [acceptance matrix](VALIDACAO.md). Work only on Skydiver for Windows. Verify L1 before starting new implementation. Document evidence and remaining work without exposing personal content.

@@ -4,4 +4,4 @@
 
 # Missão do executor
 
-Leia o [prompt completo](PROMPT-COMPLETO-CLAUDE-CODE-L1.pt-BR.md) e a [matriz de aceite](VALIDACAO.pt-BR.md). Trabalhe apenas no PERSONAL-ASSIST-WIN. Verifique a L1 antes de qualquer nova implementação. Registre evidências e pendências sem expor conteúdo pessoal.
+Leia o [prompt completo](PROMPT-COMPLETO-CLAUDE-CODE-L1.pt-BR.md) e a [matriz de aceite](VALIDACAO.pt-BR.md). Trabalhe apenas no Skydiver for Windows. Verifique a L1 antes de qualquer nova implementação. Registre evidências e pendências sem expor conteúdo pessoal.

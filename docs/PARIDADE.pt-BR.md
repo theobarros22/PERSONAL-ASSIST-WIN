@@ -1,6 +1,6 @@
 [English](PARIDADE.md) · **Português (Brasil)**
 
-# Contrato de paridade do Personal Assist Win
+# Contrato de paridade do Skydiver for Windows
 
 **Estado inicial • em validação.** A nova base pode evoluir em paralelo. A troca da instalação de uso diário só é recomendada depois de provar os mesmos resultados, proteções e condições de recuperação no Windows. Não perder recursos que o cliente Windows já conquistou, inclusive a leitura independente.
 

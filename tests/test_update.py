@@ -294,7 +294,7 @@ def test_requests_carry_no_cookies_auth_or_body(gh, feed_dir, key, tmp_path, mon
     for method, _path, headers, body in gh.requests:
         assert method == "GET" and body == 0
         assert {h.lower() for h in headers} == {"host", "accept", "user-agent"}, headers
-        assert headers["User-Agent"] == "Personal-Assist-Win-update-check"
+        assert headers["User-Agent"] == "skydiver-for-windows-update-check"
     assert gh.requests[0][1] == f"/api/repos/{update.FEED_REPO}/releases?per_page=20"
 
 
@@ -447,4 +447,4 @@ def test_check_makes_no_request_without_being_called(monkeypatch):
 
 
 def test_default_feed_belongs_to_this_project():
-    assert update.FEED_REPO == "theobarros22/PERSONAL-ASSIST-WIN"
+    assert update.FEED_REPO == "theobarros22/skydiver-for-windows"

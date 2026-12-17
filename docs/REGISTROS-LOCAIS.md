@@ -26,7 +26,7 @@ The folder no longer depends on where the command started. `./runs` is not used 
 
 Numbers, booleans and fixed labels such as `status`, `mode`, `provider` and `backend`. A command keeps its verb (`type`, `click`) only. Typed text, task requests, prompts, model replies, spoken answers, errors, paths and config strings are written as `"[redacted]"`. Frames, audio and keys were never stored.
 
-**Replay:** `personal-assist-win replay` still prints turns, statuses and the timing table. Text that used to be shown (the model's reply, the run summary, the full command line) now shows as `[redacted]` or just the verb. With no argument, replay opens the latest log in your chosen `runs_dir` or the managed folder.
+**Replay:** `skydiver-for-windows replay` still prints turns, statuses and the timing table. Text that used to be shown (the model's reply, the run summary, the full command line) now shows as `[redacted]` or just the verb. With no argument, replay opens the latest log in your chosen `runs_dir` or the managed folder.
 
 ## Windows permissions
 

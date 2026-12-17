@@ -1,14 +1,14 @@
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-# Personal Assist Win visual identity
+# Skydiver for Windows visual identity
 
 [Back to the project](../../README.md)
 
-![Personal Assist Win. Your voice, your screen, your pace.](cover.svg)
+![Skydiver for Windows. Your voice, your screen, your pace.](cover.svg)
 
 | Symbol | Use | Design |
 | --- | --- | --- |
-| <img src="personal-assist-win.svg" width="80" alt="Speech bubble shaped like a P with an audio waveform"> | [Assistant](personal-assist-win.svg) | The P forms a speech bubble. Three bars represent the voice. |
+| <img src="skydiver-for-windows.svg" width="80" alt="Speech bubble shaped like a P with an audio waveform"> | [Assistant](skydiver-for-windows.svg) | The P forms a speech bubble. Three bars represent the voice. |
 | <img src="leitor.svg" width="80" alt="Open book with three speech marks"> | [Intelligent Reading](leitor.svg) | An open book and amber pages distinguish the reader from the assistant. |
 
 Pair the [reading](leitura.svg), [voice](voz.svg), [screen](tela.svg) and [control](controle.svg) icons with written labels. Use `alt=""` for decorative icons next to equivalent text. When an image is the only content of a link, describe its destination.

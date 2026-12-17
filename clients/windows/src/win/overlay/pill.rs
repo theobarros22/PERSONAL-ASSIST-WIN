@@ -2342,7 +2342,7 @@ fn card_frame(p: &mut Paint, l: f64, t: f64, w: f64, h: f64, s: f64, rgb: u32, a
         a,
         texts,
     );
-    let hd = texts.get("Personal Assist Win", (11.0 * s) as i32, 600, 1e6);
+    let hd = texts.get("Skydiver for Windows", (11.0 * s) as i32, 600, 1e6);
     p.text(
         l + 14.0 * s + 20.0 * s,
         t + 14.0 * s + (m - hd.h as f64) / 2.0,
