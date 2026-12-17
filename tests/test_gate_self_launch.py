@@ -23,6 +23,8 @@ from brain_host import as_brain_host
 TERMINAL = 'text area "Terminal"'
 
 DENY = [
+    "skydiver-for-windows run --live --yes-live --text hi",
+    "personal-assist-win run --live --yes-live --text hi",
     "freefall run --live --yes-live --text hi",
     'freefall run --live --yes-live --max-turns 3 --text "open Notepad and type: hello"',
     "freefall run --li --yes --text hi",  # argparse prefixes: live, yes-live
@@ -53,6 +55,8 @@ DENY = [
 ]
 
 CONFIRM = [
+    "skydiver-for-windows serve",
+    "personal-assist-win mcp",
     "freefall run --live --text hi",
     "freefall run --text hi",
     "uvx freefall serve",
@@ -74,6 +78,7 @@ CONFIRM = [
 ]
 
 ALLOW = [
+    "skydiver-for-windows --version",
     "Freefall is a Mac app",
     "freefall doctor",
     "freefall --version",
@@ -122,6 +127,7 @@ def test_ordinary_text_mentioning_freefall_is_not_flagged(monkeypatch, text):
 @pytest.mark.parametrize(
     "text",
     [
+        '& "D:\\Program Files\\Skydiver for Windows\\skydiver-for-windows.exe" run --live --yes-live',
         '& "D:\\tools\\freefall\\bin\\freefall.exe" run --live --yes-live --text hi',
         '& "D:\\Program Files\\Freefall\\freefall.exe" run --live --yes-live --text hi',
     ],

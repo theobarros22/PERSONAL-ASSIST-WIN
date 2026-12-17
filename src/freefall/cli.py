@@ -1298,8 +1298,10 @@ class _ExactArgs(argparse.ArgumentParser):
 
 
 def build_parser() -> argparse.ArgumentParser:
+    argv = getattr(sys, "argv", ())
+    launcher = Path(argv[0]).stem.lower() if argv else ""
     p = _ExactArgs(
-        prog="skydiver-for-windows" if Path(sys.argv[0]).stem == "skydiver-for-windows" else "freefall",
+        prog="skydiver-for-windows" if launcher == "skydiver-for-windows" else "freefall",
         description="Skydiver for Windows, a voice and screen assistant",
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
