@@ -256,8 +256,9 @@ def test_retention_keeps_links_and_hard_linked_files(tmp_path):
         links.append(soft)
     except OSError:
         pass  # Windows without the symlink privilege
-    for p in links:
-        os.utime(p, (now - 90 * 86400, now - 90 * 86400), follow_symlinks=False)
+    if os.utime in os.supports_follow_symlinks:
+        for p in links:
+            os.utime(p, (now - 90 * 86400, now - 90 * 86400), follow_symlinks=False)
     assert prune_managed_runs(folder, 7 * 86400, now) == []
     assert target.exists() and all(os.path.lexists(p) for p in links)
 
