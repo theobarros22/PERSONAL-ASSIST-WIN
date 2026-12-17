@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 """Per-app notes: short instructions the user wants followed in one app only.
 
 "In Mail, sign emails with 'Best, Sam'" reaches the model only while Mail is
@@ -12,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import tempfile
 import time
 from contextlib import contextmanager
@@ -208,9 +212,20 @@ class AppNotes:
             self._unlink()
             return
         # A unique temp name in the same folder: two writers never share one.
-        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=self.path.name + ".", suffix=".tmp")
+        if os.name == "nt":
+            import pywintypes
+
+            from .windows_acl import create_private_append
+
+            tmp = self.path.with_name(f"{self.path.name}.{secrets.token_hex(16)}.tmp")
+            try:
+                fd = create_private_append(tmp)
+            except (OSError, pywintypes.error) as exc:
+                raise PermissionError("cannot create private per-app notes") from exc
+        else:
+            fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=self.path.name + ".", suffix=".tmp")
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:  # mkstemp makes it 0600
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump({"version": 1, "apps": notes}, fh, ensure_ascii=False, indent=2)
             _while_shared(lambda: os.replace(tmp, self.path))
         except BaseException:

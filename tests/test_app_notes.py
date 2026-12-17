@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 """Per-app notes (#143): the user's notes for one app reach the model only in
 that app, stay capped, can be turned off, and never weaken safety."""
 
@@ -537,3 +540,53 @@ def test_versionless_app_notes_can_still_be_edited(store):
     store.path.write_text(json.dumps({"apps": {"Mail": ["First"]}}), encoding="utf-8")
 
     assert store.add("Mail", "Second") == ("Mail", ["First", "Second"])
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DACL")
+def test_private_notes_before_write_and_after_replace(store, monkeypatch):
+    import msvcrt
+
+    from freefall.windows_acl import is_owner_only
+
+    dump = json.dump
+    checked = []
+
+    def check_before_write(data, fh, **kwargs):
+        assert is_owner_only(msvcrt.get_osfhandle(fh.fileno()))
+        checked.append(True)
+        dump(data, fh, **kwargs)
+
+    monkeypatch.setattr(json, "dump", check_before_write)
+    for line in ("Revisão", "Ação"):
+        store.add("Mail", line)
+        with store.path.open("rb") as fh:
+            assert is_owner_only(msvcrt.get_osfhandle(fh.fileno()))
+            assert line in fh.read().decode("utf-8")
+    assert len(checked) == 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DACL")
+def test_private_notes_acl_failure_preserves_original(store, monkeypatch):
+    from freefall import windows_acl
+
+    store.add("Mail", "Original")
+    before = store.path.read_bytes()
+    monkeypatch.setattr(windows_acl, "is_owner_only", lambda handle: False)
+    with pytest.raises(PermissionError):
+        store.add("Mail", "Second")
+    assert store.path.read_bytes() == before
+    assert not list(store.path.parent.glob("*.tmp"))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DACL")
+def test_private_notes_collision_keeps_existing_temp(store, monkeypatch):
+    import freefall.app_notes as module
+
+    store.path.parent.mkdir()
+    other = store.path.with_name(store.path.name + ".occupied.tmp")
+    other.write_bytes(b"existing")
+    monkeypatch.setattr(module.secrets, "token_hex", lambda size: "occupied")
+    with pytest.raises(PermissionError):
+        store.add("Mail", "New")
+    assert other.read_bytes() == b"existing"
+    assert not store.path.exists()
