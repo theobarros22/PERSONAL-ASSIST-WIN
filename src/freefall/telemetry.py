@@ -105,7 +105,8 @@ def prune_managed_runs(folder: str | Path, max_age_s: float, now: float | None =
         if not _MANAGED_NAME.fullmatch(entry.name):
             continue
         try:
-            st = entry.stat(follow_symlinks=False)
+            # os.lstat, not entry.stat(): on Windows DirEntry leaves st_nlink at 0.
+            st = os.lstat(entry.path)
         except OSError:
             continue
         reparse = getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
