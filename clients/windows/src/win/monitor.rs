@@ -4,8 +4,8 @@
 //! stops everything; other user input while the agent works takes over.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Mutex, OnceLock};
+use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use freefall_client_core::safety::UserEvent;
@@ -81,7 +81,13 @@ unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
 pub struct Monitor {
     rx: Receiver<UserEvent>,
     thread: u32,
+    stop: Arc<AtomicBool>,
     join: Option<std::thread::JoinHandle<()>>,
+}
+
+// A timed-out starter must never leave a detached worker pumping global hooks.
+fn activate(ready: SyncSender<Result<u32, String>>, id: u32) -> bool {
+    ready.send(Ok(id)).is_ok()
 }
 
 impl Monitor {
@@ -92,7 +98,9 @@ impl Monitor {
         let sink = SINK.get_or_init(|| Mutex::new(None));
         *sink.lock().map_err(|_| "monitor: poisoned")? = Some(tx);
         now();
-        let (ready_tx, ready_rx) = channel::<Result<u32, String>>();
+        let (ready_tx, ready_rx) = sync_channel::<Result<u32, String>>(0);
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopping = stop.clone();
         let join = std::thread::Builder::new()
             .name("freefall-input-monitor".into())
             .spawn(move || {
@@ -120,8 +128,8 @@ impl Monitor {
                     // fails with ERROR_INVALID_THREAD_ID and leaks global hooks.
                     let mut msg = MSG::default();
                     let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
-                    let _ = ready_tx.send(Ok(GetCurrentThreadId()));
-                    loop {
+                    let accepted = activate(ready_tx, GetCurrentThreadId());
+                    while accepted && !stopping.load(Ordering::Acquire) {
                         match hooks::pumped(GetMessageW(&mut msg, None, 0, 0).0) {
                             Pumped::Message => {
                                 let _ = TranslateMessage(&msg);
@@ -151,6 +159,7 @@ impl Monitor {
         Ok(Monitor {
             rx,
             thread,
+            stop,
             join: Some(join),
         })
     }
@@ -173,10 +182,14 @@ impl Drop for Monitor {
         {
             *g = None;
         }
+        self.stop.store(true, Ordering::Release);
         if self.thread != 0 {
             // SAFETY: ends the hook thread's message loop; it unhooks itself.
             unsafe {
-                let _ = PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0));
+                if PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0)).is_err() {
+                    // A full queue wakes the worker too. Never join on a failed wake.
+                    return;
+                }
             }
         }
         if let Some(join) = self.join.take() {
@@ -191,6 +204,40 @@ mod tests {
     use freefall_client_core::safety::{EVENT_TAG, UserEventKind};
 
     static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn timed_out_starter_cannot_activate_a_late_worker() {
+        let (tx, rx) = sync_channel(0);
+        assert!(rx.recv_timeout(Duration::ZERO).is_err());
+        drop(rx);
+        assert!(!activate(tx, 42));
+    }
+
+    #[test]
+    fn failed_wake_signals_stop_without_waiting_for_a_worker() {
+        let (_tx, rx) = channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let (release, wait) = channel::<()>();
+        let (done, observed) = channel();
+        let monitor = Monitor {
+            rx,
+            thread: u32::MAX,
+            stop: stop.clone(),
+            join: Some(std::thread::spawn(move || {
+                let _ = wait.recv();
+            })),
+        };
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dropper = std::thread::spawn(move || {
+            drop(monitor);
+            let _ = done.send(());
+        });
+        let result = observed.recv_timeout(Duration::from_secs(2));
+        drop(release);
+        dropper.join().unwrap();
+        assert!(stop.load(Ordering::Acquire));
+        assert!(result.is_ok());
+    }
 
     #[test]
     fn start_and_immediate_drop_unhooks_and_joins_cleanly() {
@@ -245,6 +292,7 @@ mod tests {
         let fake = Monitor {
             rx,
             thread: 0,
+            stop: Arc::new(AtomicBool::new(false)),
             join: None,
         };
         let events = fake.drain();
