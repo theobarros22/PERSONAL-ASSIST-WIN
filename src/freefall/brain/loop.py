@@ -1616,9 +1616,16 @@ class Brain:
         text_parts: list[str] = []
 
         done_queued = False
+        # A rejected line stops the rest of its reply: the lines after it were
+        # written on the assumption that it ran (`type #7 "..."` refused, then
+        # `press return` submits what the field already held). They are
+        # skipped like lines after `done`; the turn goes on. Ported from
+        # Freefall 0.3.0.
+        rejected = False
+        skipped: list[str] = []
 
         def handle(parsed: list, now: float, ls: float | None) -> None:
-            nonlocal n_cmds, done_queued
+            nonlocal n_cmds, done_queued, rejected
             pt = getattr(self.provider, "timing", None)
             headers_t = _mono_to_session(self.clock, getattr(pt, "headers_at", None))
             for p in parsed:
@@ -1627,10 +1634,16 @@ class Brain:
                     self.print(f"ignored after done: {p.raw}")
                     self._log("after_done", turn=turn, raw=p.raw)
                     continue
+                if rejected:
+                    self.print(f"skipped after a rejected line: {p.raw}")
+                    self._log("after_rejected", turn=turn, raw=p.raw)
+                    skipped.append(p.raw)
+                    continue
                 if isinstance(p, Rejected):
                     self.print(f"rejected: {p.raw!r} ({p.reason})")
                     self.feedback.append(f"rejected {p.raw!r}: {p.reason}")
                     self._log("rejected", raw=p.raw, reason=p.reason)
+                    rejected = True
                     continue
                 n_cmds += 1
                 t = ActionTiming(
@@ -1733,7 +1746,13 @@ class Brain:
             reordered_chunks=guard.reordered,
             restarts=guard.restarts,
         )
-        if n_cmds == 0:
+        if skipped:
+            shown = "; ".join(repr(raw[:80]) for raw in skipped[:5]) + ("; ..." if len(skipped) > 5 else "")
+            self.feedback.append(
+                f"The {len(skipped)} line(s) after the rejected line did not run: {shown}. "
+                "Look at the new screenshot and plan from there."
+            )
+        if n_cmds == 0 and not skipped:
             self.feedback.append("Your last reply had no valid command lines. Reply with commands only.")
             if parser.prose:
                 self.print(f"model prose (ignored): {parser.prose[-1][:160]!r}")
