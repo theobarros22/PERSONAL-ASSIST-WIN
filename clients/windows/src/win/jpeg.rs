@@ -97,3 +97,45 @@ impl Jpeg {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+
+    #[test]
+    fn encodes_valid_jpeg_for_small_and_odd_width_images() {
+        // Run on a dedicated thread so COM init/uninit stays isolated from the test runner.
+        std::thread::spawn(|| {
+            // SAFETY: balanced CoInitializeEx/CoUninitialize on this test thread.
+            let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+            assert!(hr.is_ok(), "COM init failed: {hr:?}");
+
+            {
+                let enc = Jpeg::new().expect("create WIC JPEG encoder");
+
+                // 1x1 and odd width (5x3 -> 15 bytes/row padded to 16-byte stride).
+                for (w, h) in [(1, 1), (5, 3), (17, 11)] {
+                    let mut img = Bgra::black(w, h);
+                    for (i, px) in img.data.chunks_exact_mut(4).enumerate() {
+                        px[0] = (i * 37 % 256) as u8;
+                        px[1] = (i * 73 % 256) as u8;
+                        px[2] = (i * 113 % 256) as u8;
+                        px[3] = 255;
+                    }
+                    let bytes = enc.encode(&img).expect("encode BGRA to JPEG");
+                    assert!(bytes.len() > 20, "JPEG payload unexpectedly tiny for {w}x{h}");
+                    assert_eq!(&bytes[..2], &[0xFF, 0xD8], "missing JPEG SOI marker");
+                    assert_eq!(&bytes[bytes.len() - 2..], &[0xFF, 0xD9], "missing JPEG EOI marker");
+                }
+
+                assert!(enc.encode(&Bgra::black(0, 0)).is_err(), "0x0 frame must fail cleanly");
+            }
+
+            // SAFETY: every COM object above was dropped before uninitializing.
+            unsafe { CoUninitialize() };
+        })
+        .join()
+        .expect("jpeg test thread panicked");
+    }
+}
