@@ -91,6 +91,9 @@ pub struct Client<T: Transport> {
     /// The on-screen consent UI (drive mode, confirmations). None: a
     /// headless client, which answers with `cfg.confirm` (deny by default).
     consent: Option<Box<dyn Consent>>,
+    /// The command the user last approved and the target's focused element
+    /// when the card opened: its keys run only while that element has focus.
+    approved_focus: Option<(String, AxFocus)>,
     /// The overlay that draws the v1 marks. None: they are acknowledged as
     /// no input, as before.
     marks: Option<Box<dyn crate::backend::MarkLayer>>,
@@ -126,6 +129,7 @@ impl<T: Transport> Client<T> {
             stopped: false,
             monitor: None,
             consent: None,
+            approved_focus: None,
             marks: None,
             log: Vec::new(),
             said: Vec::new(),
@@ -368,6 +372,7 @@ impl<T: Transport> Client<T> {
                 self.run_queue()?;
             }
             BrainEvent::ConfirmRequest(r) => {
+                let focus = self.focused();
                 let approved = match self.consent.take() {
                     Some(mut ui) => {
                         let wait = consent::confirm_wait(r.countdown_s);
@@ -377,6 +382,7 @@ impl<T: Transport> Client<T> {
                     }
                     None => self.cfg.confirm == ConfirmPolicy::Approve && !self.stopped,
                 };
+                self.approved_focus = r.cmd_id.clone().zip(focus).filter(|_| approved);
                 self.log.push(format!("confirm {:?}: {}", approved, r.summary));
                 self.send(
                     ev::CONFIRM_REPLY,
@@ -476,6 +482,11 @@ impl<T: Transport> Client<T> {
         }
     }
 
+    fn focused(&mut self) -> Option<AxFocus> {
+        let target = self.binding()?;
+        self.b.ax.focused(target)
+    }
+
     fn run(&mut self, c: &WireCommand) -> Result<Value, String> {
         if self.stopped {
             return Err("bad_command: stopped by the user".into());
@@ -514,6 +525,13 @@ impl<T: Transport> Client<T> {
         if self.cfg.mode == Mode::DryRun {
             let planned: Vec<String> = events.iter().map(ToString::to_string).collect();
             return Ok(json!({ "via": "dry-run", "planned": planned }));
+        }
+        if line.keys_to_focus()
+            && let Some((_, seen)) = self.approved_focus.take_if(|(id, _)| *id == c.cmd_id)
+            && self.focused() != Some(seen)
+        {
+            // The user said yes to another element than the one these keys would reach.
+            return Err("stale_target".into());
         }
         if self.cfg.mode == Mode::Drive
             && let Some(ui) = self.consent.as_mut()

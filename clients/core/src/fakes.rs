@@ -9,7 +9,7 @@ use std::rc::Rc;
 use crate::backend::{Accessibility, AxAction, Backends, Capture, Frame, Input};
 use crate::plan::{Held, PlannedEvent};
 use crate::privacy::{AxNode, CapturePlan, ProcessProbe, TargetBinding, WindowInfo};
-use crate::protocol::{AxElement, DisplayInfo, Mode};
+use crate::protocol::{AxElement, AxFocus, DisplayInfo, Mode};
 
 /// 1280x800 JPEG: white, a blue button-sized block in the middle.
 pub const FIXTURE_JPEG: &[u8] = include_bytes!("../fixtures/frame.jpg");
@@ -80,6 +80,7 @@ impl Capture for FakeCapture {
 
 #[derive(Default)]
 pub struct FakeAccessibility {
+    pub focus: Rc<RefCell<Option<AxFocus>>>,
     pub tree: Rc<RefCell<Vec<AxNode>>>,
     pub acted: Rc<RefCell<Vec<(String, AxAction)>>>,
     pub reads: Rc<RefCell<Vec<TargetBinding>>>,
@@ -98,6 +99,9 @@ impl Accessibility for FakeAccessibility {
             AxAction::Focus => "ax-focus",
             AxAction::Insert(_) => "ax-insert",
         })
+    }
+    fn focused(&mut self, _target: TargetBinding) -> Option<AxFocus> {
+        self.focus.borrow().clone()
     }
 }
 
@@ -179,6 +183,7 @@ impl ProcessProbe for FakeProbe {
 
 /// Handles to inspect the fakes after they are boxed into `Backends`.
 pub struct FakeHandles {
+    pub focus: Rc<RefCell<Option<AxFocus>>>,
     pub grabs: Rc<RefCell<u32>>,
     pub reused: Rc<RefCell<bool>>,
     pub tree: Rc<RefCell<Vec<AxNode>>>,
@@ -208,6 +213,7 @@ pub fn backends(target: Option<TargetBinding>) -> (Backends, FakeHandles) {
     let ax = FakeAccessibility::default();
     let input = FakeInput::default();
     let handles = FakeHandles {
+        focus: ax.focus.clone(),
         grabs: capture.grabs.clone(),
         reused: capture.reused.clone(),
         tree: ax.tree.clone(),

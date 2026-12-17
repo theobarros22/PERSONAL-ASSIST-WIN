@@ -945,6 +945,49 @@ fn the_consent_ui_answers_confirmations_with_a_capped_wait() {
 }
 
 #[test]
+fn approved_keys_run_only_while_the_same_element_has_focus() {
+    let focus = |title: &str| {
+        Some(AxFocus {
+            role: "button".into(),
+            title: title.into(),
+            context: None,
+            after_cmd: None,
+        })
+    };
+    let stale = json!("stale_target");
+    for (line, before, after, refused) in [
+        ("press return", focus("OK"), focus("OK"), false),
+        ("press return", focus("OK"), focus("Pay now"), true),
+        ("type \"hi\"", focus("OK"), focus("Pay now"), true),
+        ("press return", focus("OK"), None, true),
+        // Unknown when the card opened: there is nothing to compare.
+        ("press return", None, focus("Pay now"), false),
+        // A click lands on a point, whatever has focus.
+        ("click 640 360", focus("OK"), focus("Pay now"), false),
+    ] {
+        let (mut c, mut brain, h) = session(Mode::Background, true);
+        let _ = with_consent(&mut c, false, &[true]);
+        assert!(c.capture_once().unwrap());
+        while !brain.idle() {}
+        *h.focus.borrow_mut() = before;
+        brain.say(
+            "confirm.request",
+            json!({"confirm_id": "k1", "cmd_id": "c1", "summary": line, "countdown_s": 2}),
+        );
+        c.pump(T).unwrap();
+        assert_eq!(brain.expect("confirm.reply")["approved"], json!(true));
+        *h.focus.borrow_mut() = after;
+        let r = command(
+            &mut brain,
+            &mut c,
+            json!([{"cmd_id": "c1", "line": line, "frame_seq": 1, "mode": "background"}]),
+        );
+        assert_eq!(r[0]["error"] == stale, refused, "{line}: {r:?}");
+        assert_eq!(h.posted.borrow().is_empty(), refused, "{line}");
+    }
+}
+
+#[test]
 fn esc_twice_during_a_confirmation_is_a_no_and_a_stop() {
     let (mut c, mut brain, _h) = session(Mode::DryRun, false);
     let _ = with_consent(&mut c, false, &[true]);
