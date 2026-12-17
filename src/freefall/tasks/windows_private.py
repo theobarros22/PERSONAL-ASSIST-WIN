@@ -10,6 +10,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 import pywintypes
+import win32api
 import win32con
 import win32file
 import win32security as sec
@@ -17,7 +18,7 @@ import win32security as sec
 from ..windows_acl import current_user_sid, ensure_private_dir, is_owner_only, owner_only_security_attributes
 
 
-def _check_file(path: Path) -> None:
+def _check_file(path: Path, *, journal: bool) -> None:
     try:
         handle = win32file.CreateFile(
             str(path),
@@ -41,9 +42,20 @@ def _check_file(path: Path) -> None:
         )
         acl = sd.GetSecurityDescriptorDacl()
         sid = current_user_sid()
-        if sd.GetSecurityDescriptorOwner() != sid or acl is None or acl.GetAceCount() != 1:
+        if acl is None or acl.GetAceCount() != 1:
             raise PermissionError("task database is not private")
-        (kind, _), mask, user = acl.GetAce(0)
+        (kind, flags), mask, user = acl.GetAce(0)
+        owner = sd.GetSecurityDescriptorOwner()
+        if owner != sid:
+            # SQLite creates transient files with the token default owner on elevated Windows.
+            if not journal or flags != sec.INHERITED_ACE or owner != sec.CreateWellKnownSid(sec.WinBuiltinAdministratorsSid):
+                raise PermissionError("unexpected file owner")
+            token = sec.OpenProcessToken(win32api.GetCurrentProcess(), sec.TOKEN_QUERY)
+            try:
+                if owner != sec.GetTokenInformation(token, sec.TokenOwner):
+                    raise PermissionError("unexpected journal owner")
+            finally:
+                token.Close()
         if (kind, mask, user) != (sec.ACCESS_ALLOWED_ACE_TYPE, win32file.FILE_ALL_ACCESS, sid):
             raise PermissionError("unsafe task database permissions")
     finally:
@@ -155,8 +167,15 @@ def private_db(path: Path) -> Path:
         raise PermissionError(message) from exc
     ensure_private_dir(folder)
     try:
-        for suffix in ("", *_SIDECARS):
-            _check_file(folder / (path.name + suffix))
+        dest = folder / path.name
+        for suffix in _SIDECARS:
+            _check_file(folder / (path.name + suffix), journal=True)
+        if not _exists(dest):
+            win32file.CreateFile(
+                str(dest), win32con.GENERIC_WRITE, 0, owner_only_security_attributes(),
+                win32con.CREATE_NEW, win32file.FILE_FLAG_OPEN_REPARSE_POINT, None,
+            ).Close()
+        _check_file(dest, journal=False)
     except pywintypes.error as exc:
         raise PermissionError("cannot verify task database security") from exc
     return folder / path.name

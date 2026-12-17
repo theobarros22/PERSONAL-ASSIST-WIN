@@ -101,7 +101,24 @@ def test_cli_reports_migration_without_touching_history(tmp_path, monkeypatch, c
 def legacy(path, mode="delete"):
     import sqlite3
 
+    import win32con
+    import win32file
+
     from freefall.tasks import SCHEMA
+    from freefall.windows_acl import current_user_sid
+
+    # Model a history owned by an ordinary user even on elevated CI runners.
+    import pywintypes
+    import win32security as sec
+
+    sa = pywintypes.SECURITY_ATTRIBUTES()
+    sd = sec.SECURITY_DESCRIPTOR()
+    sd.SetSecurityDescriptorOwner(current_user_sid(), False)
+    sa.SECURITY_DESCRIPTOR = sd
+    win32file.CreateFile(
+        str(path), win32con.GENERIC_WRITE, 0, sa,
+        win32con.CREATE_NEW, 0, None,
+    ).Close()
 
     with closing(sqlite3.connect(path)) as db:
         db.execute(f"PRAGMA journal_mode={mode}")
