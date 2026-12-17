@@ -228,6 +228,19 @@ impl<T: Transport> Client<T> {
         self.send(ev::INPUT_AUDIO_END, &json!({}))
     }
 
+    /// A fresh opt-in on every real request, independent of Drive permission.
+    pub(crate) fn allow_capture(&mut self, created: &SessionCreated) -> bool {
+        let Some(question) = consent::capture_question(created.provider.as_deref(), created.decider.as_deref()) else {
+            return false;
+        };
+        let Some(mut ui) = self.consent.take() else {
+            return false;
+        };
+        let yes = !self.stopped && ui.confirm(&question, Duration::from_secs(30), &mut || self.dialog_stopped(true));
+        self.consent = Some(ui);
+        yes && !self.stopped
+    }
+
     /// Capture and send one frame if the scope allows it, then the target's
     /// element table (Private mode). Returns whether a frame was sent.
     pub fn capture_once(&mut self) -> Result<bool, String> {
