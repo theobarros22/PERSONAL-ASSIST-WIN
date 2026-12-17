@@ -27,7 +27,7 @@ Pair the [reading](leitura.svg), [voice](voz.svg), [screen](tela.svg) and [contr
 | [skydiver-infographic-architecture-pt-br.jpg](skydiver-infographic-architecture-pt-br.jpg) | Architecture & safety infographic (PT-BR) | 1344×756 (16:9) |
 | [skydiver-social-x-en.jpg](skydiver-social-x-en.jpg) | X (Twitter) launch card & GitHub Social Preview (EN) | 1344×756 (16:9) |
 | [skydiver-social-x-pt-br.jpg](skydiver-social-x-pt-br.jpg) | X (Twitter) launch card (PT-BR) | 1344×756 (16:9) |
-| [x-thread/slide-01-private-mode-en.jpg](x-thread/slide-01-private-mode-en.jpg) · [PT-BR](x-thread/slide-01-private-mode-pt-br.jpg) | X Thread 1/4: Private Mode & Zero-Leak Architecture | 1600×900 (16:9) |
+| [x-thread/slide-01-private-mode-en.jpg](x-thread/slide-01-private-mode-en.jpg) · [PT-BR](x-thread/slide-01-private-mode-pt-br.jpg) | X Thread 1/4: Private Mode (one app's windows) | 1600×900 (16:9) |
 | [x-thread/slide-02-prompt-injection-en.jpg](x-thread/slide-02-prompt-injection-en.jpg) · [PT-BR](x-thread/slide-02-prompt-injection-pt-br.jpg) | X Thread 2/4: Prompt-Injection Defense & Consent (P08) | 1600×900 (16:9) |
 | [x-thread/slide-03-offline-reader-en.jpg](x-thread/slide-03-offline-reader-en.jpg) · [PT-BR](x-thread/slide-03-offline-reader-pt-br.jpg) | X Thread 3/4: Intelligent Reader (100% Offline) | 1600×900 (16:9) |
 | [x-thread/slide-04-contributors-en.jpg](x-thread/slide-04-contributors-en.jpg) · [PT-BR](x-thread/slide-04-contributors-pt-br.jpg) | X Thread 4/4: Rust + Python Architecture & Contributor Tracks | 1600×900 (16:9) |

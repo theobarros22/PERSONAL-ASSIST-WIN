@@ -27,7 +27,7 @@ Os pictogramas de [leitura](leitura.svg), [voz](voz.svg), [tela](tela.svg) e [co
 | [skydiver-infographic-architecture.jpg](skydiver-infographic-architecture.jpg) | Infográfico de arquitetura e travas de segurança (EN) | 1344×756 (16:9) |
 | [skydiver-social-x-pt-br.jpg](skydiver-social-x-pt-br.jpg) | Card de lançamento para o X (PT-BR) | 1344×756 (16:9) |
 | [skydiver-social-x-en.jpg](skydiver-social-x-en.jpg) | Card de lançamento para o X e Social Preview do GitHub (EN) | 1344×756 (16:9) |
-| [x-thread/slide-01-private-mode-pt-br.jpg](x-thread/slide-01-private-mode-pt-br.jpg) · [EN](x-thread/slide-01-private-mode-en.jpg) | Thread X 1/4: Modo Privado e Arquitetura Zero-Vazamento | 1600×900 (16:9) |
+| [x-thread/slide-01-private-mode-pt-br.jpg](x-thread/slide-01-private-mode-pt-br.jpg) · [EN](x-thread/slide-01-private-mode-en.jpg) | Thread X 1/4: Modo Privado (janelas de um aplicativo) | 1600×900 (16:9) |
 | [x-thread/slide-02-prompt-injection-pt-br.jpg](x-thread/slide-02-prompt-injection-pt-br.jpg) · [EN](x-thread/slide-02-prompt-injection-en.jpg) | Thread X 2/4: Defesa contra Prompt Injection e Permissão (P08) | 1600×900 (16:9) |
 | [x-thread/slide-03-offline-reader-pt-br.jpg](x-thread/slide-03-offline-reader-pt-br.jpg) · [EN](x-thread/slide-03-offline-reader-en.jpg) | Thread X 3/4: Leitor Inteligente (100% Offline) | 1600×900 (16:9) |
 | [x-thread/slide-04-contributors-pt-br.jpg](x-thread/slide-04-contributors-pt-br.jpg) · [EN](x-thread/slide-04-contributors-en.jpg) | Thread X 4/4: Arquitetura Rust + Python e Trilhas de Contribuição | 1600×900 (16:9) |
