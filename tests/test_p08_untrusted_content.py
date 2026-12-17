@@ -176,3 +176,53 @@ def test_recipient_change_during_last_await_prevents_send(monkeypatch):
             assert result.error == "stale_target"
 
     asyncio.run(run())
+
+
+def test_focus_key_confirmation_card_includes_target_and_dialog_under_high_risk(monkeypatch):
+    """High decider risk must not hide the focused button or dialog on the card."""
+    monkeypatch.setenv("FREEFALL_FAKE_ANSWERS", '{"risk": 1.0, "step_done": 1.0}')
+    planner = FakeProvider(script=['press return\ndone "Finished"\n'])
+    monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+    as_brain_host(monkeypatch, "windows")
+
+    button = el(
+        1,
+        "AXButton",
+        "OK",
+        4,
+        48,
+        w=80,
+        dialog="Delete quarterly-draft.txt? This cannot be undone.",
+    )
+    focus = dict(
+        role="AXButton",
+        title="OK",
+        context="Delete quarterly-draft.txt? This cannot be undone.",
+    )
+
+    async def run():
+        cards, dispatched = [], []
+        async with client(decider="fake", platform="windows") as (ws, session), asyncio.timeout(10):
+            await send(ws, "ax.elements", **payload(button))
+            await session.elements.next_table(None)
+            await send(ws, "client.state", held=[], frontmost_app="FixtureApp", pointer=dict(x=1, y=1), ax_focus=focus)
+            await asyncio.sleep(0.05)
+            await send(ws, "input.text.append", text=READ_ONLY)
+            while True:
+                event = json.loads(await ws.recv())
+                kind, data = event["type"], event["data"]
+                if kind == "computer.commands":
+                    for cmd in data["cmds"]:
+                        dispatched.append(cmd["line"])
+                        await send(ws, "computer.command.results", results=[dict(cmd_id=cmd["cmd_id"], at=1, ok=True)])
+                elif kind == "confirm.request":
+                    cards.append(data)
+                    await reply(ws, data, False)
+                elif kind == "task.updated" and data["state"] in ("done", "failed", "stopped", "cancelled"):
+                    return cards, dispatched
+
+    cards, dispatched = asyncio.run(run())
+    assert len(cards) == 1
+    assert 'button "OK"' in cards[0]["summary"]
+    assert "Delete quarterly-draft.txt" in cards[0]["summary"]
+    assert dispatched == []

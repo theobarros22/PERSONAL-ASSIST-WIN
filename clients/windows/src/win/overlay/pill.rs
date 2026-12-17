@@ -276,6 +276,35 @@ fn palette(light: bool) -> Palette {
     }
 }
 
+/// True when `extra` carries this agent's own SendInput tag (`crate::keys::EXTRA_INFO`).
+fn is_own_input_extra(extra: usize) -> bool {
+    extra == crate::keys::EXTRA_INFO
+}
+
+/// True while handling a Win32 mouse message injected by this agent's own SendInput.
+fn is_own_input() -> bool {
+    // SAFETY: GetMessageExtraInfo reads the current thread message's extra info.
+    is_own_input_extra(unsafe { GetMessageExtraInfo().0 as usize })
+}
+
+/// Apply display affinity and verify `WDA_EXCLUDEFROMCAPTURE` actually took
+/// effect when hiding the overlay from screen captures.
+unsafe fn apply_display_affinity(hwnd: HWND, allow_capture: bool) -> bool {
+    let want = if allow_capture {
+        WDA_NONE
+    } else {
+        WDA_EXCLUDEFROMCAPTURE
+    };
+    if SetWindowDisplayAffinity(hwnd, want).is_err() {
+        return false;
+    }
+    if allow_capture {
+        return true;
+    }
+    let mut actual = 0u32;
+    GetWindowDisplayAffinity(hwnd, &mut actual).is_ok() && actual == WDA_EXCLUDEFROMCAPTURE.0
+}
+
 unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match m {
         WM_DESTROY => {
@@ -289,6 +318,9 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
             LRESULT(0)
         }
         WM_LBUTTONUP => {
+            if is_own_input() {
+                return LRESULT(0);
+            }
             let (x, y) = super::cursor_pos();
             let hit = HITS
                 .lock()
@@ -807,9 +839,42 @@ pub const ACCENT: u32 = 0x2563FF;
 /// "Needs your OK" (the tag, the card's glyph): amber, 5:1 with white text.
 const AMBER: u32 = 0xB45309;
 const MAX_W: f64 = 260.0;
-const CARD_W: f64 = 300.0;
+const CARD_W: f64 = 380.0;
 const CARD_H: f64 = 104.0;
+const CARD_MAX_CHARS: usize = 280;
+const CARD_MAX_LINES: usize = 6;
 const EXPAND_MS: f64 = 200.0;
+
+/// Keep at most `max_lines` wrapped lines, adding an ellipsis on the last
+/// line when the summary still exceeds the card height cap.
+fn clamp_card_lines(lines: &[String], max_lines: usize) -> Vec<String> {
+    if lines.len() <= max_lines {
+        return lines.to_vec();
+    }
+    let mut out = lines[..max_lines].to_vec();
+    if let Some(last) = out.last_mut() {
+        let trimmed = last.trim_end_matches('…').trim_end();
+        *last = format!("{trimmed}…");
+    }
+    out
+}
+
+/// Physical-pixel dimensions of the confirmation card for `line_count` wrapped
+/// summary lines, bounded to the host monitor's work area.
+fn card_dimensions(line_count: usize, s: f64, line_h: f64, mon_w: f64, mon_h: f64) -> (f64, f64) {
+    let pad = 12.0 * s;
+    let header_h = 24.0 * s;
+    let body_gap = 12.0 * s;
+    let btn_h = (28.0 * s).round();
+    let lines = line_count.clamp(1, CARD_MAX_LINES) as f64;
+    let max_w = (mon_w - 8.0).max(200.0 * s);
+    let cw = (CARD_W * s).min(max_w).round();
+    let min_h = (CARD_H * s).round();
+    let needed_h = (pad + header_h + lines * line_h + body_gap + btn_h + pad).ceil();
+    let max_h = (mon_h - 8.0).max(min_h);
+    let ch = needed_h.max(min_h).min(max_h).round();
+    (cw, ch)
+}
 
 /// The tag's sizes at 100 %: pill height, paddings, glyph box, gap, text px and weight, offset from the tip.
 /// (Design round: a tag in the accent attached at the cursor's tail won over a dark chip beside it and a
@@ -1070,6 +1135,7 @@ fn paint_pill(
 /// The approval card: "Needs your OK", what the agent wants to do, Approve / Deny. It grows
 /// out of the pill: `k` (0..1) runs the box from the pill's size (from_w x from_h) to the card's, and the
 /// content fades in over the second half. Returns the buttons' hit boxes in screen px.
+#[allow(clippy::too_many_arguments)]
 fn paint_card(
     p: &mut Paint,
     l: f64,
@@ -1077,6 +1143,9 @@ fn paint_card(
     s: f64,
     k: f64,
     from: (f64, f64),
+    size: (f64, f64),
+    lines: &[String],
+    line_h: f64,
     corner: usize,
     spec: &Spec,
     fx: &Fx,
@@ -1085,9 +1154,9 @@ fn paint_card(
     hover: Option<(f64, f64)>,
     texts: &mut Texts,
 ) -> Vec<([f64; 4], &'static str, u32)> {
-    let (action, id) = spec.card.unwrap_or(("", 0));
+    let (_, id) = spec.card.unwrap_or(("", 0));
     let (l, t) = (l.round(), (t + fx.rise).round());
-    let (cw, ch) = ((CARD_W * s).round(), (CARD_H * s).round());
+    let (cw, ch) = size;
     let (w, h) = (
         (from.0 + (cw - from.0) * k).round(),
         (from.1 + (ch - from.1) * k).round(),
@@ -1126,12 +1195,21 @@ fn paint_card(
     if let Some(tr) = trail {
         p.text(l + w - pad - trail_w, row1, &tr, pal.ink, a * pal.soft_a, l + w);
     }
-    let at = texts.get(action, px, 400, cw - 2.0 * pad);
-    p.text(l + pad, row1 + 24.0 * s, &at, pal.ink, a * 0.76, l + w - pad);
     // buttons, left to right; Approve is the filled one
-    let mut hits = vec![];
     let bh = (28.0 * s).round();
     let by = t + h - pad - bh;
+    let mut cy = row1 + 24.0 * s;
+    for line in lines {
+        if cy + line_h > by - 4.0 * s {
+            break;
+        }
+        if !line.is_empty() {
+            let at = texts.get(line, px, 400, cw - 2.0 * pad);
+            p.text(l + pad, cy, &at, pal.ink, a * 0.76, l + w - pad);
+        }
+        cy += line_h;
+    }
+    let mut hits = vec![];
     let mut bx = l + pad;
     for (label, decision) in [("Approve", "approve"), ("Deny", "deny")] {
         let lt = texts.get(label, px, 600, 1e9);
@@ -1347,7 +1425,7 @@ impl State {
                         self.run_active = true;
                         self.fin = None;
                         if ANSWER.get().is_some() {
-                            self.waiting = Some((clip(&text, 60), id, now));
+                            self.waiting = Some((clip(&text, CARD_MAX_CHARS), id, now));
                         }
                         if self.shown {
                             self.appear(now);
@@ -1503,6 +1581,7 @@ fn draw(
     look: Look,
     mons: &[dpi::Display],
     texts: &mut Texts,
+    wraps: &mut Wraps,
 ) -> Vec<([f64; 4], &'static str, u32)> {
     let g = &G;
     let (x, y) = st.at(now);
@@ -1613,11 +1692,43 @@ fn draw(
     let grow = st
         .card_from
         .map_or(0.0, |t0| if look.reduce { 1.0 } else { ease_out(ms(t0) / EXPAND_MS) });
+    // Find the host monitor first so a multi-line confirmation card stays inside it.
+    let mon = mons
+        .iter()
+        .find(|m| {
+            inside(
+                &[
+                    m.bounds.x as f64,
+                    m.bounds.y as f64,
+                    m.bounds.right() as f64,
+                    m.bounds.bottom() as f64,
+                ],
+                x,
+                y,
+            )
+        })
+        .map(|m| m.work)
+        .unwrap_or(dpi::Rect {
+            x: -100_000,
+            y: -100_000,
+            w: 200_000,
+            h: 200_000,
+        });
+    let card_px = (12.5 * s).round() as i32;
+    let card_lh = (card_px as f64 * 1.4).ceil();
+    let (card_size, card_lines) = if let Some((action, _)) = card {
+        let pad = 12.0 * s;
+        let max_w = (mon.w as f64 - 8.0).max(200.0 * s);
+        let cw_avail = (CARD_W * s).min(max_w).round();
+        let wrapped = wraps.get(texts, action, card_px, 400, (cw_avail - 2.0 * pad).max(40.0 * s));
+        let lines = clamp_card_lines(&wrapped, CARD_MAX_LINES);
+        let dims = card_dimensions(lines.len(), s, card_lh, mon.w as f64, mon.h as f64);
+        (dims, lines)
+    } else {
+        (((CARD_W * s).round(), (CARD_H * s).round()), Vec::new())
+    };
     let (pw, ph) = if card.is_some() {
-        (
-            w + ((CARD_W * s).round() - w) * grow,
-            pill_h + ((CARD_H * s).round() - pill_h) * grow,
-        )
+        (w + (card_size.0 - w) * grow, pill_h + (card_size.1 - pill_h) * grow)
     } else {
         (w, pill_h)
     };
@@ -1642,27 +1753,6 @@ fn draw(
     };
 
     // place it snug at the cursor's tail; flip near the monitor's edges, never off screen
-    let mon = mons
-        .iter()
-        .find(|m| {
-            inside(
-                &[
-                    m.bounds.x as f64,
-                    m.bounds.y as f64,
-                    m.bounds.right() as f64,
-                    m.bounds.bottom() as f64,
-                ],
-                x,
-                y,
-            )
-        })
-        .map(|m| m.work)
-        .unwrap_or(dpi::Rect {
-            x: -100_000,
-            y: -100_000,
-            w: 200_000,
-            h: 200_000,
-        });
     let (mut ox, mut oy) = (g.at.0 * sa, g.at.1 * sa);
     let (left, up) = (
         x + ox + pw > mon.right() as f64 - 4.0 * s,
@@ -1714,7 +1804,24 @@ fn draw(
     let a = alpha * appear;
     if card.is_some() {
         let hover = Some(super::cursor_pos().into_f());
-        let hits = paint_card(p, l, t, s, grow, (w, pill_h), corner, &spec, &fx, &pal, a, hover, texts);
+        let hits = paint_card(
+            p,
+            l,
+            t,
+            s,
+            grow,
+            (w, pill_h),
+            card_size,
+            &card_lines,
+            card_lh,
+            corner,
+            &spec,
+            &fx,
+            &pal,
+            a,
+            hover,
+            texts,
+        );
         p.cursor_pass(x, y, sa, col, alpha, 0.0, true);
         hits
     } else {
@@ -1800,7 +1907,9 @@ fn run(rx: mpsc::Receiver<Event>, started: mpsc::SyncSender<()>) -> Result<(), S
             }
             let cap = FORCE_CAPTURE.load(SeqCst) || INCLUDE_OVERLAY_IN_CAPTURE.load(SeqCst);
             if affinity != Some(cap) {
-                let _ = SetWindowDisplayAffinity(hwnd, if cap { WDA_NONE } else { WDA_EXCLUDEFROMCAPTURE });
+                if !apply_display_affinity(hwnd, cap) && !cap {
+                    config::log("overlay: Windows did not confirm WDA_EXCLUDEFROMCAPTURE");
+                }
                 affinity = Some(cap);
             }
             if REBUILD.swap(false, SeqCst) {
@@ -1842,7 +1951,7 @@ fn run(rx: mpsc::Receiver<Event>, started: mpsc::SyncSender<()>) -> Result<(), S
                 bb: BBox::EMPTY,
             };
             let hits = if st.busy() {
-                draw(&mut p, &mut st, now, alpha, look, &mons, &mut texts)
+                draw(&mut p, &mut st, now, alpha, look, &mons, &mut texts, &mut wraps)
             } else {
                 vec![]
             };
@@ -2505,5 +2614,50 @@ mod tests {
         assert_eq!(c >> 24, 255);
         assert_eq!((c >> 16) & 255, 255);
         assert_eq!(buf[0], 0);
+    }
+
+    #[test]
+    fn own_input_extra_rejects_agent_sendinput_only() {
+        assert!(is_own_input_extra(crate::keys::EXTRA_INFO));
+        assert!(!is_own_input_extra(0));
+        assert!(!is_own_input_extra(crate::keys::EXTRA_INFO ^ 1));
+    }
+
+    #[test]
+    fn waiting_card_keeps_full_drive_and_p08_questions() {
+        let drive = crate::consent_ui::confirm_text(crate::consent_ui::DRIVE_QUESTION, Duration::from_secs(60));
+        assert!(drive.chars().count() > 60);
+        let clipped = clip(&drive, CARD_MAX_CHARS);
+        assert_eq!(clipped, drive);
+        assert!(clipped.contains("Esc twice stops it."));
+        assert!(clipped.contains("no answer in 60 s means no"));
+
+        let p08 = crate::consent_ui::confirm_text(
+            r#"press #10 (button "OK" in dialog "Delete quarterly-draft.txt? This cannot be undone.")"#,
+            Duration::from_secs(60),
+        );
+        assert_eq!(clip(&p08, CARD_MAX_CHARS), p08);
+    }
+
+    #[test]
+    fn card_layout_grows_for_wrapped_lines_and_clamps_overflow() {
+        let min_case = card_dimensions(1, 1.0, 14.0, 1920.0, 1080.0);
+        assert_eq!(min_case, (CARD_W, CARD_H));
+
+        let one = card_dimensions(1, 1.0, 18.0, 1920.0, 1080.0);
+        let four = card_dimensions(4, 1.0, 18.0, 1920.0, 1080.0);
+        assert_eq!(one.0, CARD_W);
+        assert!(one.1 >= CARD_H);
+        assert_eq!(four.0, CARD_W);
+        assert!(four.1 > one.1);
+
+        let tiny = card_dimensions(6, 1.0, 18.0, 320.0, 140.0);
+        assert!(tiny.0 <= 312.0);
+        assert!(tiny.1 <= 132.0);
+
+        let many: Vec<String> = (1..=8).map(|i| format!("line {i}")).collect();
+        let clamped = clamp_card_lines(&many, CARD_MAX_LINES);
+        assert_eq!(clamped.len(), CARD_MAX_LINES);
+        assert!(clamped.last().unwrap().ends_with('…'));
     }
 }
