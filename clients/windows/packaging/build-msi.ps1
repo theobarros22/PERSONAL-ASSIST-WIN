@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 <#
 .SYNOPSIS
   Build the Personal Assist Win MSI for Windows x64: the client and the bundled brain.
@@ -190,8 +193,8 @@ Get-ChildItem -LiteralPath $SitePackages -Recurse -Filter "direct_url.json" | Re
 # Leave out what the brain never runs, as PRUNE_SITE in scripts\windows_lock.py
 # does for the DMG. setuptools only builds the brain above: its unsigned cli
 # and gui launchers would ship, and distutils-precedence.pth would run at every
-# brain start, even under -I. Of pywin32 the brain uses only what mcp imports
-# (mcp\os\win32\utilities.py: pywintypes, win32api, win32con, win32job), so
+# brain start, even under -I. Keep the pywin32 modules needed by MCP, the
+# Windows session and control endpoints, and Codex discovery. Unused
 # Pythonwin, COM, ISAPI, the service host, demos, tests, headers and the other
 # extension modules go. The import check below proves what stays still loads.
 $Pruned = @()
@@ -203,7 +206,7 @@ foreach ($Pattern in @("setuptools", "setuptools-*.dist-info", "_distutils_hack"
     $Pruned += $Item.Name
   }
 }
-$Win32Keep = @("win32api.pyd", "win32job.pyd", "_win32sysloader.pyd")
+$Win32Keep = @("win32api.pyd", "win32job.pyd", "win32file.pyd", "win32security.pyd", "_win32sysloader.pyd")
 $Win32Dir = Join-Path $SitePackages "win32"
 if (-not (Test-Path -LiteralPath (Join-Path $Win32Dir "win32api.pyd"))) { throw "pywin32's win32\win32api.pyd is missing: its layout changed" }
 foreach ($Item in @(Get-ChildItem -LiteralPath $Win32Dir -File | Where-Object $PeFilter | Where-Object { $Win32Keep -notcontains $_.Name }) +
@@ -224,8 +227,8 @@ Get-ChildItem -LiteralPath $PyDir -Recurse -Directory -Filter "__pycache__" | Re
 if ($LASTEXITCODE -ne 0) { throw "compileall failed" }
 & $Python -I -B -c "import freefall, sys; print('brain', freefall.__name__, sys.version)"
 if ($LASTEXITCODE -ne 0) { throw "the bundled brain does not import" }
-# What mcp needs of the pruned pywin32 (Job Objects for stdio child processes).
-& $Python -I -B -c "import pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('pywin32 ok')"
+# Verify the pruned runtime can import all three Windows integration paths.
+& $Python -I -B -c "import pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; import freefall.server.windows_private, freefall.providers.windows_codex; print('pywin32 ok')"
 if ($LASTEXITCODE -ne 0) { throw "pywin32 as pruned does not import" }
 # The two launchers: freefall.cmd (the Start menu entry) starts the brain
 # through freefall-brain.cmd and asks for tasks. cmd.exe runs them, so no new

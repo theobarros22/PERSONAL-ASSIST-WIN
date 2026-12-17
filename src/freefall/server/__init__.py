@@ -5,22 +5,21 @@
 
 POSIX uses a unix socket in ~/.freefall (0700). Windows has no asyncio unix
 server, so there the control channel is a loopback TCP port; its port and a
-random per-run token go to ~/.freefall/control-<port>.json, protected by the
-user profile's ACLs, and every request must carry that token.
+random per-run token go to ~/.freefall/control-<port>.json, with an explicit
+owner-only DACL, and every request must carry that token.
 """
 
 import asyncio
-import csv
+import hashlib
 import hmac
 import json
 import logging
 import os
 import secrets
 import struct
-import subprocess
 import sys
 import tempfile
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager
 from http import HTTPStatus
 from pathlib import Path
 
@@ -172,16 +171,9 @@ async def _start_windows_control(hub, path):
     token = secrets.token_hex(32)
     server = await asyncio.start_server(lambda r, w: hub.control(r, w, token=token), "127.0.0.1", 0, limit=256 << 10)
     path = Path(path)
-    tmp = None
     try:
-        fd, name = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
-        tmp = Path(name)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps({"port": server.sockets[0].getsockname()[1], "token": token}))
-        os.replace(tmp, path)
+        _publish_private(path, json.dumps({"port": server.sockets[0].getsockname()[1], "token": token}))
     except BaseException:
-        if tmp is not None:
-            tmp.unlink(missing_ok=True)
         server.close()
         await server.wait_closed()
         raise
@@ -213,33 +205,17 @@ def ws_logger() -> logging.Logger:
     return log
 
 
-def _publish_session_token(path, token):
-    # mkstemp creates a POSIX 0600 file. On Windows, replace inherited
-    # permissions before writing any secret into the temporary file.
+def _publish_private(path, data):
+    if sys.platform == "win32":
+        from .windows_private import publish_private
+
+        publish_private(path, data)
+        return
     fd, name = tempfile.mkstemp(dir=path.parent, prefix=".session-")
     tmp = Path(name)
     try:
-        os.close(fd)
-        if sys.platform == "win32":
-            system = Path(os.environ["SystemRoot"]) / "System32"
-            owner = subprocess.check_output(
-                [system / "whoami.exe", "/user", "/fo", "csv", "/nh"],
-                text=True,
-                timeout=10,
-                stderr=subprocess.DEVNULL,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
-            sid = next(csv.reader(owner.splitlines()))[1]
-            subprocess.run(
-                [system / "icacls.exe", tmp, "/inheritance:r", "/grant:r", f"*{sid}:F"],
-                check=True,
-                timeout=10,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
-        with tmp.open("w", encoding="ascii") as file:
-            file.write(token)
+        with os.fdopen(fd, "w", encoding="ascii") as file:
+            file.write(data)
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
@@ -273,12 +249,21 @@ async def session_listener(hub, host, port, directory):
     ) as listener:
         actual_port = listener.sockets[0].getsockname()[1]
         token_path = directory / f"session-{actual_port}.token"
-        _publish_session_token(token_path, token)
-        try:
+        with ExitStack() as cleanup:
+            peer = token_path.with_suffix(".peer")
+            if sys.platform == "win32":
+                from .windows_private import process_created
+
+                # The tray launches the engine and request with the same in-memory
+                # owner token. Never persist the token itself, even in this file.
+                owner = hub._owner_token
+                proof = hashlib.sha256(owner.encode()).hexdigest() if owner else None
+                _publish_private(peer, json.dumps({"pid": os.getpid(), "created": process_created(), "owner": proof}))
+                cleanup.callback(peer.unlink, missing_ok=True)
+            _publish_private(token_path, token)
+            cleanup.callback(token_path.unlink, missing_ok=True)
             await listener.start_serving()
             yield listener
-        finally:
-            token_path.unlink(missing_ok=True)
 
 
 async def serve(host, port, cfg):

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Freefall contributors
+// SPDX-License-Identifier: MIT
+
 //! The tray app's Win32 side: a hidden window that owns the notification
 //! icon, the push-to-talk hotkey (Ctrl+Space) and the right-click menu. What
 //! it decides is in `crate::tray`; each request runs as its own
@@ -74,7 +77,7 @@ struct App {
     recorder: Option<JoinHandle<Result<Vec<u8>, String>>>,
     /// The finished request's summary, handed over with WM_DONE.
     done: Arc<Mutex<Option<String>>>,
-    /// The brain this tray started (None: another brain was already up).
+    /// The brain this tray started (None: requests disabled).
     brain: Option<Child>,
     /// The model the brain the tray starts uses (Model menu).
     provider: &'static Provider,
@@ -208,15 +211,10 @@ fn missing_keys(p: &Provider) -> Option<String> {
 /// Stop the brain this tray started and start it again (new model or key).
 /// A brain the tray did not start is left alone.
 fn restart_brain(app: &mut App) -> String {
-    let Some(mut old) = app.brain.take() else {
-        return format!(
-            "A brain this tray did not start is running: restart it with --provider {} to use {}.",
-            app.provider.spec(),
-            app.provider.name
-        );
-    };
-    let _ = old.kill();
-    let _ = old.wait();
+    if let Some(mut old) = app.brain.take() {
+        let _ = old.kill();
+        let _ = old.wait();
+    }
     let started = start_brain(app).unwrap_or_default();
     match missing_keys(app.provider) {
         Some(m) => format!("{started} {m}"),
@@ -230,12 +228,14 @@ fn start_brain(app: &mut App) -> Option<String> {
     let port = tray::brain_port(&app.args.brain)?;
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     if TcpStream::connect_timeout(&addr, Duration::from_millis(300)).is_ok() {
-        return None; // a brain is already running: use it as is
+        return Some(
+            "Brain port in use. Close the other instance or choose another port, then restart the tray.".into(),
+        );
     }
     let python = tray::brain_python(&app.exe, std::env::var("FREEFALL_PYTHON").ok(), &|p| p.exists());
     let Some(python) = python else {
         return Some(
-            "No brain is running and none was found to start. Set FREEFALL_PYTHON or run `freefall serve`.".into(),
+            "No brain is running and none was found to start. Set FREEFALL_PYTHON and restart the tray.".into(),
         );
     };
     let log_dir = app_dir();
@@ -358,6 +358,14 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
 }
 
 fn on_hotkey(app: &mut App) {
+    if !matches!(app.brain.as_mut().map(Child::try_wait), Some(Ok(None))) {
+        icon(
+            app,
+            NIM_MODIFY,
+            Some("No active brain started by this tray. Restart the tray."),
+        );
+        return;
+    }
     match app.talk.pressed(Instant::now()) {
         TalkAction::StartListening => {
             app.stop = Arc::new(AtomicBool::new(false));
@@ -427,16 +435,13 @@ fn send(app: &mut App, pcm: Vec<u8>) {
     let exe = app.exe.clone();
     let args = tray::run_args(&app.args, &wav);
     // Only a brain this tray started knows the token.
-    let owner = app.brain.is_some().then(|| app.owner_token.clone());
+    let owner = app.owner_token.clone();
     let done = app.done.clone();
     // HWND is not Send; its value is all the thread needs to post back.
     let hwnd = app.hwnd.0 as isize;
     std::thread::spawn(move || {
         let mut cmd = Command::new(&exe);
-        match &owner {
-            Some(token) => cmd.env(OWNER_TOKEN_ENV, token),
-            None => cmd.env_remove(OWNER_TOKEN_ENV),
-        };
+        cmd.env(OWNER_TOKEN_ENV, owner);
         let out = cmd
             .args(&args)
             .creation_flags(CREATE_NO_WINDOW)
