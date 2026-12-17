@@ -1,7 +1,11 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 """Task store (SQLite): active / queued / done tasks, notes and history."""
 
 from __future__ import annotations
 
+import os
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -45,6 +49,10 @@ class TaskStore:
         if not in_memory:
             # Private like the brain's control socket, which shares this folder.
             Path(path).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if os.name == "nt":
+                from .windows_private import private_db
+
+                path = private_db(Path(path))
         self.db = sqlite3.connect(str(path))
         self.db.executescript(SCHEMA)
         self.session = session
