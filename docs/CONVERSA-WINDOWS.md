@@ -38,3 +38,9 @@ Com uma única janela visível do aplicativo alvo, execute `& $python -B -m free
 ### Reteste da reprodução
 
 A versão de correção reaproveita a segmentação do leitor, espera o fim de cada frase e permite uma nova tentativa quando o dispositivo ou o player falha antes do início. O Windows compilou a versão release em L:. O OCR local identificou os dados da agenda fictícia e o leitor concluiu duas respostas consecutivas. Esse ensaio usou uma pergunta escrita. Nas duas tentativas pelo microfone, o sinal ficou abaixo do necessário para transcrever. O reteste com fala após a correção permanece pendente.
+
+## Spoken end-to-end retest
+
+On the Windows test PC, the local test launcher showed a recording button and a countdown. The real microphone captured the spoken question (PCM peak 15060), local Portuguese transcription returned text, private capture and local OCR returned the test agenda, and the Portuguese speech process exited successfully. The reply matched all three expected markers: meeting at 15:00, room 47, and photography. The successful attempt logged `GUI_TRANSCRIBED` and `GUI_PLAYBACK_OK agenda=True`; the launcher stored no recording or screenshot.
+
+An earlier attempt was transcribed but stopped at private capture while two copies of the test agenda were open. Closing the stale test copy restored capture of the intended window.
