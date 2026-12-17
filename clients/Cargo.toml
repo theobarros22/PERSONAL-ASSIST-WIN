@@ -1,4 +1,4 @@
-# Personal Assist Win • Cliente Windows e núcleo compartilhado
+# Skydiver for Windows • Cliente Windows e núcleo compartilhado
 # Dependencies are pinned exactly here (`=x.y.z`) and every transitive one is
 # fixed with its checksum in Cargo.lock. Build with `--locked`.
 [workspace]

@@ -1,4 +1,4 @@
-# Personal Assist Win • ensaio local
+# Skydiver for Windows • ensaio local
 
 > Amostra pequena para verificar o fluxo. Não estima a latência com modelos reais. Execute na raiz do projeto com o ambiente virtual ativo.
 
@@ -24,7 +24,7 @@ Clocks, in ms from the end of speech (the last voiced audio of the recording):
 
 Scenarios: `search` (type into a field, press a button, by element), `answer` (read the screen and answer), `scroll` (an instant command), `find` (open the find bar), `click` (a pixel click that waits for the safety decision).
 
-## Personal Assist Win
+## Skydiver for Windows
 
 Sessão autenticada de loopback com áudio de teste, aplicativo e modelos simulados.
 

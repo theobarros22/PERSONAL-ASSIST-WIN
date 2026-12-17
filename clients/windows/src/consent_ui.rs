@@ -31,7 +31,7 @@ pub trait Screen {
 
 /// The text of the drive question.
 pub const DRIVE_QUESTION: &str =
-    "Let Personal Assist Win use your mouse and keyboard until this run ends? Esc twice stops it.";
+    "Let Skydiver for Windows use your mouse and keyboard until this run ends? Esc twice stops it.";
 
 /// How often a waiting question checks for a click and for Esc twice.
 const POLL: Duration = Duration::from_millis(30);

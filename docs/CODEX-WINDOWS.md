@@ -7,10 +7,10 @@
 Activate the environment in the [README](../README.md). Check the account without launching a browser.
 
 ```powershell
-personal-assist-win codex-login --status
+skydiver-for-windows codex-login --status
 ```
 
-If the result is `Signed out`, run `personal-assist-win codex-login` and complete sign-in in your browser within three minutes. Check the status again. Exit code 0 means the CLI reported ChatGPT sign-in. Code 1 means the app could not confirm it. If Codex uses an API key, switch accounts in Codex first. The app preserves that credential.
+If the result is `Signed out`, run `skydiver-for-windows codex-login` and complete sign-in in your browser within three minutes. Check the status again. Exit code 0 means the CLI reported ChatGPT sign-in. Code 1 means the app could not confirm it. If Codex uses an API key, switch accounts in Codex first. The app preserves that credential.
 
 Select **ChatGPT plan** in the existing tray menu. This option uses the default Windows profile's Codex session without requiring an API key. The provider checks the account type over the protocol before starting a conversation. Plan limits apply. Other services, including voice, may require separate access.
 

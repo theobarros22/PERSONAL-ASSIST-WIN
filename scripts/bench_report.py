@@ -53,7 +53,7 @@ class Section:
 
 SECTIONS = (
     Section(
-        "Personal Assist Win",
+        "Skydiver for Windows",
         "Sessão autenticada de loopback com áudio de teste, aplicativo e modelos simulados.",
         (Step("speed-baseline", "Primeira medição", "Tempo entre o fim da fala e a resposta observada."),),
     ),
@@ -139,7 +139,7 @@ def changes(step: Step, data: dict, before: dict) -> list[str]:
 
 def render(runs_dir: Path = RUNS) -> str:
     lines = [
-        "# Personal Assist Win • ensaio local",
+        "# Skydiver for Windows • ensaio local",
         "",
         "> Amostra pequena para verificar o fluxo. Não estima a latência com modelos reais. Execute na raiz do projeto com o ambiente virtual ativo.",
         "",

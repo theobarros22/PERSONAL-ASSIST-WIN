@@ -7,7 +7,7 @@
 L1 already exists in the Windows client. Use the block below to complete validation.
 
 ```text
-# MISSION — VALIDATE PERSONAL-ASSIST-WIN L1 INTELLIGENT READING
+# MISSION — VALIDATE Skydiver for Windows L1 INTELLIGENT READING
 
 Work in Brazilian Portuguese. The reader is already on main.
 Read docs/WINDOWS.md and check the existing code.
@@ -58,7 +58,7 @@ Follow the current validation instructions and record the evidence.
 2. PRODUCT VISION
 --------------------------------------------------
 
-PERSONAL-ASSIST-WIN is a personal artificial intelligence assistant
+Skydiver for Windows is a personal artificial intelligence assistant
 that operates directly on the user's computer.
 
 We are expanding its capabilities to turn the application
@@ -350,7 +350,7 @@ Prioritize ease of use and low cognitive load.
 Conceptual reference:
 
 ┌───────────────────────────────────────────────────┐
-│ PERSONAL-ASSIST-WIN                 Leitura Inteligente│
+│ Skydiver for Windows                Leitura Inteligente│
 ├───────────────────────────────────────────────────┤
 │                                                   │
 │ Texto da aula                                     │

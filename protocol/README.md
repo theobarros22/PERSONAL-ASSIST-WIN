@@ -1,6 +1,6 @@
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-# Personal Assist Win protocol
+# Skydiver for Windows protocol
 
 The [v1 contract](freefall-protocol.v1.json) defines messages between the Rust client and Python engine. The session uses loopback, Bearer authorization and the `windows` platform. Preserve identifiers, event direction and consent checks. Compatibility fields do not define product scope.
 

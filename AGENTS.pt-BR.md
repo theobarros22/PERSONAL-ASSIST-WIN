@@ -1,8 +1,8 @@
 [English](AGENTS.md) · **Português (Brasil)**
 
-# PERSONAL-ASSIST-WIN
+# Skydiver for Windows
 
-Esta é a base de desenvolvimento do Personal Assist Win. Responda em português do Brasil e trabalhe exclusivamente para Windows. Comece pelo [contrato de paridade](docs/PARIDADE.pt-BR.md). Siga o [plano de trabalho](docs/WINDOWS.pt-BR.md) e o [guia de preparação](README.pt-BR.md).
+Esta é a base de desenvolvimento do Skydiver for Windows. Responda em português do Brasil e trabalhe exclusivamente para Windows. Comece pelo [contrato de paridade](docs/PARIDADE.pt-BR.md). Siga o [plano de trabalho](docs/WINDOWS.pt-BR.md) e o [guia de preparação](README.pt-BR.md).
 
 1. Confirme que o único remoto de trabalho é `https://github.com/theobarros22/skydiver-for-windows.git` ou o equivalente SSH. Confira a branch, o SHA, os PRs e as mudanças locais. Não importe outro histórico.
 2. Crie uma branch por tarefa a partir de `origin/main`. Preserve os arquivos de outros agentes. Faça PR com escopo pequeno e testes. Não faça push direto na main nem merge sem autorização.

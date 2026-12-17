@@ -1,6 +1,6 @@
 [English](CONTRIBUTING.md) · **Português (Brasil)**
 
-# Como contribuir com o Personal Assist Win
+# Como contribuir com o Skydiver for Windows
 
 Quer que o leitor seja mais fácil de usar ou que o assistente reconheça quando uma tarefa realmente terminou? Uma observação reproduzível ajuda tanto quanto uma alteração de código. Aceitamos contribuições em inglês e português do Brasil. Testamos no Windows x64.
 

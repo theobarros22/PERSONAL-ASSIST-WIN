@@ -580,7 +580,7 @@ def cmd_codex_login(args) -> int:
         {
             "chatgpt": "Signed in with ChatGPT.",
             "api-key": "Codex uses an API key. Switch to ChatGPT in Codex first.",
-            "signed-out": "Signed out. Run personal-assist-win codex-login to sign in.",
+            "signed-out": "Signed out. Run skydiver-for-windows codex-login to sign in.",
             "unknown": "Codex status unavailable. Check the installed CLI version.",
             "timeout": "Codex status timed out.",
         }[state]
@@ -1298,11 +1298,13 @@ class _ExactArgs(argparse.ArgumentParser):
 
 
 def build_parser() -> argparse.ArgumentParser:
+    argv = getattr(sys, "argv", ())
+    launcher = Path(argv[0]).stem.lower() if argv else ""
     p = _ExactArgs(
-        prog="freefall",
-        description="Voice-and-screen computer-use agent for macOS and Windows",
+        prog="skydiver-for-windows" if launcher == "skydiver-for-windows" else "freefall",
+        description="Skydiver for Windows, a voice and screen assistant",
     )
-    p.add_argument("--version", action="version", version=f"freefall {__version__}")
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def common(sp):

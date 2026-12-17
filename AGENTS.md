@@ -1,8 +1,8 @@
 **English** · [Português (Brasil)](AGENTS.pt-BR.md)
 
-# PERSONAL-ASSIST-WIN
+# Skydiver for Windows
 
-This is the Personal Assist Win development repository. Respond in Brazilian Portuguese. Work exclusively on Windows. Start with the [parity contract](docs/PARIDADE.md), then follow the [work plan](docs/WINDOWS.md) and [setup guide](README.md).
+This is the Skydiver for Windows development repository. Respond in Brazilian Portuguese. Work exclusively on Windows. Start with the [parity contract](docs/PARIDADE.md), then follow the [work plan](docs/WINDOWS.md) and [setup guide](README.md).
 
 1. Confirm the only working remote is `https://github.com/theobarros22/skydiver-for-windows.git` or its SSH equivalent. Check the branch, commit SHA, PRs and local changes. Do not import other history.
 2. Create one branch per task from `origin/main`. Preserve other agents' work. Submit small, tested PRs. Never push directly to main or merge without authorization.

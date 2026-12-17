@@ -1,6 +1,6 @@
 **English** · [Português (Brasil)](CONTRIBUTING.pt-BR.md)
 
-# Contribute to Personal Assist Win
+# Contribute to Skydiver for Windows
 
 Want to make a lesson easier to follow or help the assistant recognize when a task has actually finished? A reproducible observation is as welcome as a code change. We test on Windows x64. English and Brazilian Portuguese are both welcome.
 

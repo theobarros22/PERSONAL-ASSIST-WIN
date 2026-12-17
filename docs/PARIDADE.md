@@ -1,6 +1,6 @@
 **English** · [Português (Brasil)](PARIDADE.pt-BR.md)
 
-# Personal Assist Win parity contract
+# Skydiver for Windows parity contract
 
 **Initial state • under validation.** The new codebase can evolve in parallel. Switching the daily-use installation is only recommended after proving the same results, protections, and recovery conditions on Windows. Do not lose features that the Windows client has already achieved, including independent reading.
 

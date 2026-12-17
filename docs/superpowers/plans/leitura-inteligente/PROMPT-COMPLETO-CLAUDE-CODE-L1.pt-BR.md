@@ -7,7 +7,7 @@
 A L1 já existe no cliente Windows. Use o bloco abaixo para concluir a validação.
 
 ```text
-# MISSÃO — VALIDAR A LEITURA INTELIGENTE L1 DO PERSONAL-ASSIST-WIN
+# MISSÃO — VALIDAR A LEITURA INTELIGENTE L1 DO Skydiver for Windows
 
 Trabalhe em português do Brasil. O leitor já está na main.
 Leia docs/WINDOWS.md e confira o código existente.
@@ -58,7 +58,7 @@ Siga as instruções atuais de validação e registre as evidências.
 2. VISÃO DO PRODUTO
 --------------------------------------------------
 
-O PERSONAL-ASSIST-WIN é um assistente pessoal de inteligência artificial
+O Skydiver for Windows é um assistente pessoal de inteligência artificial
 que opera diretamente no computador do usuário.
 
 Estamos ampliando suas capacidades para transformar o aplicativo
@@ -350,7 +350,7 @@ Priorize facilidade de utilização e baixa carga cognitiva.
 Referência conceitual:
 
 ┌───────────────────────────────────────────────────┐
-│ PERSONAL-ASSIST-WIN                 Leitura Inteligente│
+│ Skydiver for Windows                Leitura Inteligente│
 ├───────────────────────────────────────────────────┤
 │                                                   │
 │ Texto da aula                                     │

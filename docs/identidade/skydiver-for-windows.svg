@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img">
-<title>Personal Assist Win</title>
+<title>Skydiver for Windows</title>
 <defs><linearGradient id="plate" x2="1" y2="1"><stop stop-color="#06415A"/><stop offset="1" stop-color="#071D35"/></linearGradient><linearGradient id="ink" x2="1" y2="1"><stop stop-color="#97FFE6"/><stop offset="1" stop-color="#20D9DA"/></linearGradient></defs>
 <rect x="2" y="2" width="124" height="124" rx="33" fill="url(#plate)" stroke="#13738C" stroke-width="3"/>
 <path fill="url(#ink)" fill-rule="evenodd" d="M26 108V41Q26 21 46 21H72A34 34 0 0 1 72 89H48ZM43 72H72A17 17 0 0 0 72 38H49Q43 38 43 44Z"/>

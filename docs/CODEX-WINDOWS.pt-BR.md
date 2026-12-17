@@ -7,10 +7,10 @@
 Com o ambiente do [README](../README.pt-BR.md) ativo, confira a conta sem abrir o navegador.
 
 ```powershell
-personal-assist-win codex-login --status
+skydiver-for-windows codex-login --status
 ```
 
-Se o resultado for `Signed out`, execute `personal-assist-win codex-login` e conclua o login no navegador em até três minutos. Verifique o status de novo. O código 0 indica que o CLI informou login via ChatGPT. O código 1 indica que o aplicativo não confirmou esse estado. Se o CLI usa uma chave de API, troque de conta diretamente no Codex. O aplicativo não substitui a credencial.
+Se o resultado for `Signed out`, execute `skydiver-for-windows codex-login` e conclua o login no navegador em até três minutos. Verifique o status de novo. O código 0 indica que o CLI informou login via ChatGPT. O código 1 indica que o aplicativo não confirmou esse estado. Se o CLI usa uma chave de API, troque de conta diretamente no Codex. O aplicativo não substitui a credencial.
 
 Selecione **ChatGPT plan** na bandeja. A opção já existia. O comando acima usa a sessão do perfil padrão do Windows, sem exigir uma chave de API. O provedor confere o tipo de conta pelo protocolo antes de iniciar uma conversa. O plano tem limites e outros serviços, inclusive os de voz, podem ter requisitos próprios.
 
