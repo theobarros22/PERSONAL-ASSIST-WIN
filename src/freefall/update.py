@@ -41,7 +41,7 @@ from typing import Callable
 from urllib.parse import urljoin, urlsplit
 
 # Project release feed. Only signed manifests are accepted.
-FEED_REPO = "theobarros22/PERSONAL-ASSIST-WIN"
+FEED_REPO = "theobarros22/skydiver-for-windows"
 USER_AGENT = "Personal-Assist-Win-update-check"
 TIMEOUT = 10.0  # seconds per connect and per read
 MANIFEST_NAME = "freefall-update.json"

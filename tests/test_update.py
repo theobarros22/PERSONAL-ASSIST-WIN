@@ -447,4 +447,4 @@ def test_check_makes_no_request_without_being_called(monkeypatch):
 
 
 def test_default_feed_belongs_to_this_project():
-    assert update.FEED_REPO == "theobarros22/PERSONAL-ASSIST-WIN"
+    assert update.FEED_REPO == "theobarros22/skydiver-for-windows"

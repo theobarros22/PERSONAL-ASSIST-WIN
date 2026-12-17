@@ -28,7 +28,7 @@ document the blocker and proceed with the remaining cases.
 --------------------------------------------------
 
 MAIN REPOSITORY
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN
+https://github.com/theobarros22/skydiver-for-windows
 
 WORKING BASE
 origin/main of this repository. Record the SHA actually tested.
@@ -36,19 +36,19 @@ origin/main of this repository. Record the SHA actually tested.
 Read the documents below in full before starting.
 
 01. COMPLETE IMPLEMENTATION PLAN
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/2026-12-16-leitura-inteligente.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/2026-12-16-leitura-inteligente.md
 
 02. TECHNICAL GUIDE FOR THE FIRST IMPLEMENTATION
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/PR01.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/leitura-inteligente/PR01.md
 
 03. TESTING AND VALIDATION MATRIX
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/VALIDACAO.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/leitura-inteligente/VALIDACAO.md
 
 04. MISSION SUMMARY
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/PROMPT-EXECUTOR.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/leitura-inteligente/PROMPT-EXECUTOR.md
 
 05. CONTEXT AND COORDINATION BETWEEN AGENTS
-https://github.com/theobarros22/PERSONAL-ASSIST-WIN/blob/main/docs/superpowers/plans/leitura-inteligente/AVISO-CLAUDE-CODE.md
+https://github.com/theobarros22/skydiver-for-windows/blob/main/docs/superpowers/plans/leitura-inteligente/AVISO-CLAUDE-CODE.md
 
 Use the versions from main under docs/superpowers/plans/ for the
 current work. PR01 is the specification of the already existing feature.

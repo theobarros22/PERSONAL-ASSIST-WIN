@@ -58,8 +58,8 @@ Try resuming a lesson without losing your place, describe where setup became con
 Use PowerShell, Git, Python 3.13 x64, Rust 1.98.1 MSVC, the C++ build tools and the Windows SDK. Work in a new directory on a data drive.
 
 ```powershell
-git clone https://github.com/theobarros22/PERSONAL-ASSIST-WIN.git
-Set-Location PERSONAL-ASSIST-WIN
+git clone https://github.com/theobarros22/skydiver-for-windows.git
+Set-Location skydiver-for-windows
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\python.exe scripts/windows_lock.py check-lock --target windows

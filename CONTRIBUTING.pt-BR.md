@@ -13,7 +13,7 @@ Quer que o leitor seja mais fácil de usar ou que o assistente reconheça quando
 | Melhorar a documentação | Siga a [preparação](README.pt-BR.md#preparar-um-ambiente-de-desenvolvimento) em uma pasta nova no disco de dados. | Primeiro passo ambíguo, como o interpretou e uma redação que teria ajudado. |
 | Escrever testes | Escolha um caso ainda aberto no [inventário Windows](docs/CASOS-WINDOWS.md). Procure testes equivalentes e combine o escopo antes de começar. | Identificador, estímulo, resultado esperado, reprodução com dados fictícios e teste que detecta uma regressão. |
 
-Antes de começar, confira [discussões em issues](https://github.com/theobarros22/PERSONAL-ASSIST-WIN/issues) e [PRs abertos](https://github.com/theobarros22/PERSONAL-ASSIST-WIN/pulls). Se alguém já estiver no caso, ofereça uma reprodução independente. Para sugerir uma melhoria, descreva a dificuldade e como saberemos que foi resolvida.
+Antes de começar, confira [discussões em issues](https://github.com/theobarros22/skydiver-for-windows/issues) e [PRs abertos](https://github.com/theobarros22/skydiver-for-windows/pulls). Se alguém já estiver no caso, ofereça uma reprodução independente. Para sugerir uma melhoria, descreva a dificuldade e como saberemos que foi resolvida.
 
 ## Relate um problema
 
