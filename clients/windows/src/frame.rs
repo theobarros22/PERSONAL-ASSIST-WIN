@@ -11,9 +11,9 @@ pub struct Bgra {
     pub data: Vec<u8>,
 }
 
-/// Frames wider than this are scaled down before encoding (the brain refuses
+/// Frames with either edge longer than this are scaled down before encoding (the brain refuses
 /// frames over 16 MP, and models see less detail than this anyway).
-pub const MAX_WIDTH: u32 = 1920;
+pub const MAX_EDGE: u32 = 1920;
 
 /// Whether a captured frame's content size has pixels to read. Windows
 /// Graphics Capture sends 0x0 (or negative) sizes while a window is
@@ -129,13 +129,15 @@ pub fn composite(region: [f64; 4], layers: &[Layer]) -> Bgra {
     out
 }
 
-/// Scale down to at most `max_width` wide (box filter), keeping the aspect.
-pub fn downscale(src: Bgra, max_width: u32) -> Bgra {
-    if src.width <= max_width {
+/// Scale down the longer edge, rounding the other to the nearest pixel.
+pub fn downscale(src: Bgra, max_edge: u32) -> Bgra {
+    let longest = src.width.max(src.height);
+    let cap = max_edge.max(1);
+    if longest <= cap || src.width == 0 || src.height == 0 {
         return src;
     }
-    let w = max_width;
-    let h = ((src.height as u64 * w as u64) / src.width as u64).max(1) as u32;
+    let fit = |edge: u32| ((edge as u64 * cap as u64 + longest as u64 / 2) / longest as u64).max(1) as u32;
+    let (w, h) = (fit(src.width), fit(src.height));
     let mut data = vec![0u8; w as usize * h as usize * 4];
     for y in 0..h {
         let y0 = y as u64 * src.height as u64 / h as u64;
@@ -387,6 +389,29 @@ mod tests {
                 "region {region:?}"
             );
         }
+    }
+
+    #[test]
+    fn longest_edge_caps_portrait_ultrawide_and_thin_frames() {
+        for (w, h, expected) in [(9, 16, (5, 8)), (32, 9, (8, 2)), (1, 16, (1, 8)), (3, 7, (3, 7))] {
+            let d = downscale(solid(w, h, [1, 2, 3]), 8);
+            assert_eq!((d.width, d.height), expected);
+        }
+        let mut column = solid(1, 4, [0, 0, 0]);
+        column.data[4] = 200;
+        assert_eq!(downscale(column, 2).data[0], 100);
+    }
+
+    #[test]
+    fn portrait_clicks_use_both_scaled_axes_on_a_negative_monitor() {
+        let d = downscale(solid(18, 32, [0, 0, 0]), 16);
+        let mapping = freefall_client_core::plan::Mapping {
+            region: [-2160.0, -120.0, 2160.0, 3840.0],
+            frame: [d.width, d.height],
+        };
+        assert_eq!(mapping.to_global(0, 0).unwrap(), (-2040.0, 0.0));
+        assert_eq!(mapping.to_global(8, 15).unwrap(), (-120.0, 3600.0));
+        assert!(mapping.to_global(9, 16).is_err());
     }
 
     #[test]
