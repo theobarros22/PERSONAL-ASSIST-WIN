@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Freefall contributors
+# SPDX-License-Identifier: MIT
+
 """Local-only JSONL log of timings and events. Nothing ever leaves the machine.
 
 Off unless asked for: `log_sessions = true` (user config or
@@ -169,19 +172,20 @@ class Telemetry:
 
     @staticmethod
     def _open_windows(d: Path, name: str, managed: bool) -> int:
+        import pywintypes
+
         from .windows_acl import create_private_append, ensure_private_dir
 
-        if managed:
-            # %LOCALAPPDATA%\Freefall is shared with the tray (brain.log) and
-            # keeps its ACL; only the runs folder the app creates is private.
-            d.parent.mkdir(parents=True, exist_ok=True)
-            ensure_private_dir(d)
-        elif not d.is_dir():
-            # A chosen folder that does not exist yet: the app creates it,
-            # so it is created private. An existing one keeps its ACL.
-            d.parent.mkdir(parents=True, exist_ok=True)
-            ensure_private_dir(d)
-        return create_private_append(d / name)
+        try:
+            # The tray shares the parent. Verify managed directories even
+            # when they exist, but preserve a chosen existing folder's ACL.
+            if managed or not d.is_dir():
+                d.parent.mkdir(parents=True, exist_ok=True)
+                ensure_private_dir(d)
+            return create_private_append(d / name)
+        except pywintypes.error as exc:
+            # pywin32 errors do not inherit OSError. Disable only logging.
+            raise OSError(f"Windows log protection failed (code {exc.winerror})") from None
 
     def event(self, type_: str, **fields: Any) -> None:
         if not self._fh:

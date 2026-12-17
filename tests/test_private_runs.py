@@ -390,3 +390,31 @@ def test_windows_without_localappdata_writes_nothing(home, monkeypatch, capsys):
     monkeypatch.delenv("LOCALAPPDATA")
     t = session_telemetry(_cfg(home, log_sessions=True), SessionClock())
     assert t.path is None and "LOCALAPPDATA" in capsys.readouterr().err
+
+
+@win
+def test_windows_existing_log_disables_recording_without_overwriting(tmp_path, capsys):
+    existing = tmp_path / "same.jsonl"
+    existing.write_bytes(b"original")
+    log = Telemetry(tmp_path, SessionClock(), "same")
+    log.event("ignored")
+    log.close()
+    assert not log.enabled and log.path is None
+    assert existing.read_bytes() == b"original"
+    assert "session log disabled" in capsys.readouterr().err
+
+
+@win
+def test_windows_denied_acl_check_disables_recording(tmp_path, monkeypatch, capsys):
+    import pywintypes
+
+    from freefall import windows_acl
+
+    def denied(handle):
+        raise pywintypes.error(5, "GetSecurityInfo", "access denied")
+
+    monkeypatch.setattr(windows_acl, "is_owner_only", denied)
+    log = Telemetry(tmp_path, SessionClock(), "denied")
+    assert not log.enabled and log.path is None
+    assert not list(tmp_path.iterdir())
+    assert "session log disabled" in capsys.readouterr().err
