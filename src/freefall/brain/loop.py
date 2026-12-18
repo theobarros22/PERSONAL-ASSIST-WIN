@@ -92,6 +92,7 @@ ADOPT_NEVER = frozenset(
     }
 )
 RETARGET_POLL_S = 0.05
+REFUSED_TURNS_LIMIT = 3
 
 # Roles that keep keyboard focus once clicked or pressed (Return there
 # submits the field's form or does nothing; it presses no button).
@@ -399,6 +400,7 @@ class Brain:
         self._turn_actions: list[str] = []
         self._prev_actions: list[str] = []
         self._repeat_streak = 0
+        self._refused_streak = 0
         self.replans_skipped = 0  # stale-plan checks the element table answered without a frame upload
         # Areas (changed_rect) that changed on their own during this task, not
         # right after an action: a video, a ticker, an animated ad.
@@ -1812,6 +1814,18 @@ class Brain:
         the same scroll down a page, that keeps changing the screen is making
         progress, not stuck."""
         acts = self._turn_actions
+        # Brain-side refusals never reach the executor or the action repeat guard.
+        # Stop spending planner turns when every line keeps being refused.
+        if not acts and self._refused_turn and not self.cfg.guide:
+            self._refused_streak += 1
+            if self._refused_streak >= REFUSED_TURNS_LIMIT:
+                result.status = "stuck"
+                result.error = (
+                    f"every line was refused in {self._refused_streak} consecutive turns; nothing ran in these turns"
+                )
+                return True
+        else:
+            self._refused_streak = 0
         if not acts:
             return False  # a turn without actions (say, wait) neither repeats nor resets
         # Counted, not timed: a changed frame pushed during the turn can carry
