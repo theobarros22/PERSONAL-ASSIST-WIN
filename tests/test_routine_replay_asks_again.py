@@ -12,8 +12,10 @@ import json
 import pytest
 
 from freefall.providers.fake import FakeProvider
+from freefall.server.session import HEADER
 from freefall.tasks.routines import Routine
-from test_routine_steps import BUTTON, FIELD
+from test_protocol_spec import jpeg
+from test_routine_steps import BUTTON, FIELD, SEND, table
 from test_routines import app
 
 RISKY_BUTTONS = ["Send", "Delete", "Buy now", "Purchase", "Pay", "Place order", "Sign in", "Log in"]
@@ -45,11 +47,18 @@ def test_every_replay_of_a_risky_press_asks_again(tmp_path, monkeypatch, label):
 
 
 def test_a_yes_given_while_recording_is_not_saved_and_replay_asks_again(tmp_path, monkeypatch):
+    def screen_changed(client):
+        seq = client.session.ring.seq + 1
+        client.session.clock.t0_mono -= 0.05
+        client.session.media(HEADER.pack(1, 0.6, seq) + jpeg(color="red"))
+        client.session.elements.put(table(FIELD, BUTTON, SEND, seq=seq))
+
     async def run():
         async with app(tmp_path, monkeypatch, mode="background") as first:
             planner = FakeProvider(script=['press #3\ndone "sent"\n'])
             monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
             first.approve = True
+            first.after = screen_changed
             done = await first.ask("Send the weekly report")
             assert len(first.data("confirm.request")) == 1
             saved = done["routine"]
@@ -65,6 +74,23 @@ def test_a_yes_given_while_recording_is_not_saved_and_replay_asks_again(tmp_path
             assert (await second.ask())["state"] == "stopped"
             assert len(second.data("confirm.request")) == 1
             assert second.lines == []
+
+    asyncio.run(run())
+
+
+def test_confirmed_send_without_visible_change_stays_unverified_and_saves_no_routine(tmp_path, monkeypatch):
+    async def run():
+        async with app(tmp_path, monkeypatch, mode="background") as client:
+            planner = FakeProvider(script=['press #3\ndone "sent"\n', 'press #3\ndone "sent"\n'])
+            monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+            client.approve = True
+            outcome = await client.ask("Send the weekly report")
+            assert outcome["state"] == "stopped"
+            assert "routine" not in outcome
+            assert [e["code"] for e in client.data("error")] == ["unverified"]
+            assert len(client.data("confirm.request")) == 1
+            assert len(planner.calls) == 1
+            assert client.lines == ["press #3", 'done "sent"']
 
     asyncio.run(run())
 

@@ -3,7 +3,7 @@
 ## Scope and concrete gaps addressed
 
 Baseline: `origin/main` `5f24819` on isolated worktree branch `feat/airglide-phase3`.
-Only `src/freefall/brain/loop.py`, `src/freefall/server/dispatch.py`, `tests/test_airglide_phase3_recovery.py`, `tests/test_background_recovery.py`, `tests/test_refused_retry_asks_again.py`, and this document were changed. Existing state machines, `SafetyGate`, `StreamGuard`, `REFUSED_TURNS_LIMIT = 3`, `RECOVERY_HINTS`, MIT notices, protocol schema, and voice/reader subsystems remain intact.
+Only `src/freefall/brain/loop.py`, `src/freefall/server/dispatch.py`, `tests/test_airglide_phase3_recovery.py`, `tests/test_background_recovery.py`, `tests/test_refused_retry_asks_again.py`, `tests/test_routine_replay_asks_again.py`, and this document were changed. Existing state machines, `SafetyGate`, `StreamGuard`, `REFUSED_TURNS_LIMIT = 3`, `RECOVERY_HINTS`, MIT notices, protocol schema, and voice/reader subsystems remain intact.
 
 Auditing `loop.py` and `dispatch.py` against the Phase 3 safety contract identified four concrete gaps:
 
@@ -42,7 +42,8 @@ Implementation: Antigravity CLI, followed by integrator review and three correct
 | Rust workspace, locked | **372 passed, 0 failed, 1 ignored**, exit 0; no Rust source was changed |
 | Leak / conflict gates | Both passed |
 | Windows dependency lock | 36 exact Windows pins checked |
-| Full Python suite | Running; final result must be recorded before leaving draft |
+| Full Python suite at initial implementation `5e93292` | **1 failed, 4000 passed, 78 skipped in 691.16s**, exit 1. Routine-recording fixture did not emit any changed screenshot after confirmed Send. |
+| Final routine/recovery regression block | **74 passed in 26.44s**, exit 0, after correcting that synthetic frame and adding the paired no-change/no-routine/no-repeat case. |
 | Ruff | Not available in the existing environment; not claimed as passed |
 
 The initial focused run found two broken new fixtures (startup-frame interception and instant-command routing); both were corrected without changing production behavior to satisfy them. Review also added coverage for confirmed actions without `done`, reused frames and stop during an active frame wait.
@@ -107,4 +108,8 @@ To verify baseline regression prior to the patch, load `loop.py` and `dispatch.p
 
 A confirmed send/pay/delete followed by safe single-line typing previously overwrote the last-confirmed marker. The pending confirmed command now survives later safe mutations until settle/turn completion. Plain confirmed single-line typing alone retains the existing routines behavior. All three new cases failed on initial Phase 3 commit `5e93292` (**3 failed, 34 deselected in 3.36s**) and pass in the final focused block above.
 
-The full-suite process started before this last small correction; its result will be labeled by snapshot, with final delta coverage reported separately. The final commit must also pass the GitHub Windows/MSI checks before any integration.
+The full-suite process ran at `5e93292` and found the routine-recording fixture failure above. The final production delta passed the 211-case focused block; the subsequent fixture-only correction and paired regression passed the 74-case block. The full suite was not rerun locally after those changes; no all-green full-suite claim is made. Windows/MSI CI on the final head remains a required integration gate. The PR remains draft pending that result. No real hardware control was used.
+
+### Routine recording fixture review
+
+The recording success scenario now emits an actual changed synthetic JPEG after the confirmed Send, retaining every original assertion that approvals are not stored and denied replay posts nothing. A paired unchanged-screen test asserts `unverified`, no saved routine, one planner call and one Send. Production safety was not weakened to satisfy the old fixture.
