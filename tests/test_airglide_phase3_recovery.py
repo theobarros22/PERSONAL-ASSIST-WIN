@@ -456,6 +456,45 @@ def test_confirmed_non_idempotent_action_without_done_and_no_visible_change_ends
     assert any(e["code"] == "unverified" for e in errors)
 
 
+@pytest.mark.parametrize(
+    ("kind", "line", "element"),
+    [
+        ("send", "press #1", SEND_BTN),
+        ("pay", "press #1", PAY_BTN),
+        ("delete", "press #1", DELETE_BTN),
+    ],
+)
+def test_confirmed_action_followed_by_safe_single_line_type_still_halts_unverified(
+    monkeypatch, kind, line, element
+):
+    """A later safe single-line type in the same turn must not overwrite the
+    pending confirmed non-idempotent effect and allow a second turn to repeat it."""
+    as_brain_host(monkeypatch, "windows")
+    seen = []
+    planner(monkeypatch, [[line, 'type #2 "note"'], [line]], seen)
+
+    async def run():
+        async with client("background", platform="windows", target_app="FixtureApp", capture="app") as (ws, s):
+            s.cfg.provider = "openrouter:test/planner"
+            s.cfg.app_response_timeout_s = 0.01
+            s.cfg.max_turns = 3
+            await send(ws, "ax.elements", **ax_payload(element, SAFE_FIELD, table="t1", seq=17))
+            await asyncio.sleep(0.05)
+
+            async def approve(ws_conn, card):
+                await send(ws_conn, "confirm.reply", confirm_id=card["confirm_id"], approved=True)
+
+            await send(ws, "input.text.append", text=f"execute {kind} then note")
+            return await _collect_until_terminal(ws, on_confirm=approve)
+
+    state, posted, asks, errors = asyncio.run(run())
+    assert state == "stopped"
+    assert len(seen) == 1
+    assert len(asks) == 1
+    assert [c["line"] for c in posted] == [line, 'type #2 "note"']
+    assert any(e["code"] == "unverified" for e in errors)
+
+
 def test_confirmed_action_with_low_step_done_does_not_loop_to_repeat(monkeypatch):
     """A low step_done score after an already-executed user-confirmed delete
     must end unverified instead of continuing to another turn that repeats it."""

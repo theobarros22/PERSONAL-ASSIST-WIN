@@ -382,7 +382,7 @@ class Brain:
         self._last_dispatch_client_t: float | None = None  # the client's own clock (ack `at`)
         self._last_posted_client_t: float | None = None  # same, for _last_mutating_cmd only
         self._last_mutating_cmd: Command | None = None
-        self._last_mutating_confirmed = False
+        self._confirmed_mutating_cmd: Command | None = None
         self._changes_at_mutation: int | None = None  # the ring's change count before that command
         self._seq_at_mutation: int | None = None  # the ring's newest frame seq before that command
         self._watchers: list[asyncio.Task] = []  # app-response clocks, outlive their turn
@@ -1355,10 +1355,10 @@ class Brain:
                 self._last_mutating_cmd, self._changes_at_mutation = cmd, changes0
                 self._seq_at_mutation = seq0
                 self._last_posted_client_t = res.posted_client_t
-                confirmed = verdict.reason.endswith("(confirmed by user)")
-                self._last_mutating_confirmed = confirmed
-                if confirmed:
+                if verdict.reason.endswith("(confirmed by user)"):
                     self._turn_confirmed_mutated = True
+                    if cmd.verb not in ("type", "el_type") or any(c in cmd.args.get("text", "") for c in "\n\r"):
+                        self._confirmed_mutating_cmd = cmd
         status = "ok" if res.error is None else f"error: {res.error}"
         if self.cfg.dry_run and res.events:
             status = "ok, simulated"
@@ -1975,12 +1975,10 @@ class Brain:
             moved = self._moved_since_mutation(self._last_posted_client_t)
             if changed is None and not moved and self._last_mutating_cmd is not None:
                 cmd = self._last_mutating_cmd
-                if self._last_mutating_confirmed and (
-                    cmd.verb not in ("type", "el_type") or any(c in cmd.args.get("text", "") for c in "\n\r")
-                ):
+                if self._confirmed_mutating_cmd is not None:
                     no_change = True
                     self.feedback.append(
-                        f"No visible screen change yet after confirmed {cmd.as_written}. "
+                        f"No visible screen change yet after confirmed {self._confirmed_mutating_cmd.as_written}. "
                         "The action already ran; do not repeat it unless a fresh screenshot clearly shows it did not happen."
                     )
                 elif cmd.verb == "press" and "return" in cmd.args.get("keys", []):
@@ -1997,7 +1995,7 @@ class Brain:
                         "Verify the target position or try a different control."
                     )
             self._last_mutating_cmd = None
-            self._last_mutating_confirmed = False
+            self._confirmed_mutating_cmd = None
         return no_change
 
     def _moved_since_mutation(self, client_t: float | None) -> bool:
@@ -2186,6 +2184,7 @@ class Brain:
                 early = asyncio.create_task(self._early_done())
             self._turn_mutated = False
             self._turn_confirmed_mutated = False
+            self._confirmed_mutating_cmd = None
             self._inspected = self._showed = self._refused_turn = False
             self._turn_strokes = self._stroke_points = 0
             self._stroke_capped = False

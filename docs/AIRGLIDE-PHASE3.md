@@ -33,11 +33,11 @@ Auditing `loop.py` and `dispatch.py` against the Phase 3 safety contract identif
 
 ## Local validation checkpoint
 
-Implementation: Antigravity CLI, followed by integrator review and two correction rounds. Validation on this Windows PC:
+Implementation: Antigravity CLI, followed by integrator review and three correction rounds. Validation on this Windows PC:
 
 | Check | Actual result |
 | --- | --- |
-| Focused safety/recovery block | **187 passed in 52.37s**, exit 0 |
+| Focused safety/recovery block | **211 passed in 57.11s**, exit 0 (final review, includes routines) |
 | New tests against baseline `5f24819` | **26 failed, 8 passed in 50.54s**, exit 1. Of the failures, 25 exercise behavior and one only checks a newly introduced helper absent from baseline; these are test cases, not 26 distinct bugs. |
 | Rust workspace, locked | **372 passed, 0 failed, 1 ignored**, exit 0; no Rust source was changed |
 | Leak / conflict gates | Both passed |
@@ -47,7 +47,7 @@ Implementation: Antigravity CLI, followed by integrator review and two correctio
 
 The initial focused run found two broken new fixtures (startup-frame interception and instant-command routing); both were corrected without changing production behavior to satisfy them. Review also added coverage for confirmed actions without `done`, reused frames and stop during an active frame wait.
 
-Private raw logs remain under `L:\PROJETOS\skydiver-airglide-execution\phase3`; no personal logs are committed. Existing voice work is in a different worktree and is not included in this PR.
+Private raw logs remain under `L:\PROJETOS\skydiver-airglide-execution\phase3`; no personal logs are committed. Existing voice work is in a different worktree and is not included in this PR; SHA-256 comparison confirmed all seven protected files unchanged.
 
 Run from `L:\PROJETOS\skydiver-airglide-phase2` with `TEMP`, `TMP`, and `CARGO_TARGET_DIR` on `L:` and `FREEFALL_WINDOWS_E2E=0`:
 
@@ -102,3 +102,9 @@ To verify baseline regression prior to the patch, load `loop.py` and `dispatch.p
 - PR #41 also edits `brain/loop.py`, for provider retries **before** any command is dispatched. It is not included here. Rebase and re-run recovery/model tests if #41 lands first; do not resolve overlapping retry logic by blindly choosing one side.
 - Keep microphone, tray, talk-window, reader and packaging code outside this change. Do not merge without explicit authorization.
 - The local worktree name still ends in `phase2`; the branch and scope are Phase 3.
+
+### Final review regression: multiple actions in one turn
+
+A confirmed send/pay/delete followed by safe single-line typing previously overwrote the last-confirmed marker. The pending confirmed command now survives later safe mutations until settle/turn completion. Plain confirmed single-line typing alone retains the existing routines behavior. All three new cases failed on initial Phase 3 commit `5e93292` (**3 failed, 34 deselected in 3.36s**) and pass in the final focused block above.
+
+The full-suite process started before this last small correction; its result will be labeled by snapshot, with final delta coverage reported separately. The final commit must also pass the GitHub Windows/MSI checks before any integration.
