@@ -1585,3 +1585,76 @@ def test_check_discounts_capture_to_send_delay():
         agent.decider.decide.assert_not_awaited()
 
     asyncio.run(run())
+
+
+# Plan A2 (docs/VISAO-E-ROTINAS.md): exact Portuguese labels on Windows UIA
+# roles; ask instead of guessing on a substitution, a tie or a disabled control.
+UIA = [
+    dict(n=1, role="button", title="Salvar como", x=0, y=0, w=90, h=25),
+    dict(n=2, role="field", title="Pesquisar", x=0, y=40, w=200, h=25),
+    dict(n=3, role="button", title="Configurações", x=0, y=80, w=90, h=25),
+    dict(n=4, role="button", title="Enviar cópia", x=0, y=120, w=90, h=25),
+    dict(n=5, role="button", title="Negrito (Ctrl+B)", x=0, y=160, w=30, h=25),
+    dict(n=6, role="button", title="Aplicar", enabled=False, x=0, y=200, w=90, h=25),
+    dict(n=7, role="row", title="Relatório 1", x=0, y=240, w=200, h=20),
+    dict(n=8, role="row", title="Relatório 2", x=0, y=260, w=200, h=20),
+]
+
+
+def _n(target, els=UIA):
+    m = match_ax(target, els)
+    return m[0]["n"] if m else None
+
+
+def test_a2_exact_label_with_accents_case_and_filler():
+    assert _n("Configurações") == 3
+    assert _n("configuracoes") == 3
+    assert _n("CONFIGURAÇÕES") == 3
+    assert _n("aperte o botão Configurações") == 3
+    assert _n("Salvar como") == 1
+    assert _n("Salvar como...") == 1
+    assert _n("Negrito") == 5  # the shortcut hint is not part of the name
+
+
+def test_a2_windows_roles_honour_role_words_in_both_languages():
+    assert _n("the search field") is None  # no field is named "search"
+    assert _n("campo Pesquisar") == 2
+    assert _n("Pesquisar field") == 2
+    assert _n("segundo relatório") == 8
+    assert _n("último relatório") == 8
+
+
+def test_a2_refuses_substitution_tie_and_disabled():
+    from freefall.live.resolve import resolve_ax
+
+    for target, refusal in (("Salvar", "substitution"), ("Enviar", "substitution"), ("Aplicar", "disabled")):
+        m = resolve_ax(target, UIA)
+        assert m is not None and m.element is None and m.refusal == refusal, target
+    tie = UIA + [dict(n=9, role="button", title="Pesquisar", x=300, y=40, w=60, h=25)]
+    m = resolve_ax("Pesquisar", tie)
+    assert m.refusal == "tie" and len(m.options) == 2
+    assert _n("campo Pesquisar", tie) == 2  # the role word breaks the tie
+    assert _n("Export PDF and cancel", [dict(role="button", title="Export PDF", x=0, y=0, w=9, h=9)]) is None
+
+
+def test_a2_resolver_refusal_skips_chooser_and_grounder():
+    calls = []
+
+    class Grounder:
+        name = "fake"
+
+        async def locate(self, target, frame):
+            calls.append(target)
+            return (1, 1)
+
+    async def query():
+        return [dict(role="button", title="Salvar como", x=5, y=5, w=90, h=25)]
+
+    async def go():
+        r = Resolver(query, Grounder(), lambda: object())
+        found = await r.find("Salvar", wait_s=0)
+        return r, found
+
+    r, found = asyncio.run(go())
+    assert found is None and calls == [] and r.stats["refused"] == 1
+    assert "Salvar como" in r.last_reason and "ask the user" in r.last_reason

@@ -507,7 +507,10 @@ class LiveAgent:
     async def tool_find(self, target: str = "") -> dict:
         f = await self.resolver.find(target, wait_s=0.6)
         if f is None:
-            return {"ok": True, "found": False, "target": target}
+            out = {"ok": True, "found": False, "target": target}
+            if reason := getattr(self.resolver, "last_reason", None):
+                out["reason"] = reason
+            return out
         await self.s.emit(
             "ink.draw",
             shape="circle",
@@ -534,7 +537,7 @@ class LiveAgent:
                 if desc:
                     f = await self.resolver.find(desc)
                     if f is None:
-                        return None, f"could not find {desc!r} on screen"
+                        return None, getattr(self.resolver, "last_reason", None) or f"could not find {desc!r} on screen"
                     self._ref(f)
                 else:
                     f = self.refs.get(m.group(3))
@@ -611,7 +614,8 @@ class LiveAgent:
                 desc = m.group(1) or m.group(2)
                 f = await self.resolver.find(desc) if desc else self.refs.get(m.group(3))
                 if f is None:
-                    return {"ok": False, "error": f"could not find {desc or m.group(3)!r} on screen"}
+                    reason = getattr(self.resolver, "last_reason", None) if desc else None
+                    return {"ok": False, "error": reason or f"could not find {desc or m.group(3)!r} on screen"}
                 if desc:
                     self._ref(f)
                 line = line[: m.start()] + f"{f.x} {f.y}" + line[m.end() :]

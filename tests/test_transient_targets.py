@@ -8,7 +8,7 @@ from freefall.brain.prompt import system_prompt
 from freefall.commands import parse_line
 from freefall.decide.fake import FakeDecider
 from freefall.elements import parse_table
-from freefall.live.resolve import match_ax
+from freefall.live.resolve import match_ax, resolve_ax
 from freefall.safety.gate import SafetyGate
 
 from brain_host import as_brain_host
@@ -47,10 +47,13 @@ def test_duplicate_labels_resolve_to_the_open_popover():
     assert found is not None and found[0]["id"] == "popover-archive"
 
 
-def test_without_an_open_container_the_higher_one_still_wins():
+def test_without_an_open_container_a_tie_is_refused_not_guessed():
+    # Plan A2: two enabled "Archive" buttons and nothing on top. Picking the
+    # higher one (the old rule) was a coin toss; the resolver now asks.
     plain = [{k: v for k, v in e.items() if k != "layer"} for e in POPOVER]
-    found = match_ax("archive", plain)
-    assert found is not None and found[0]["id"] == "window-archive"
+    assert match_ax("archive", plain) is None
+    m = resolve_ax("archive", plain)
+    assert m is not None and m.refusal == "tie" and len(m.options) == 2
 
 
 def test_a_better_match_behind_still_wins_over_a_weaker_one_on_top():
