@@ -126,6 +126,14 @@ rtk proxy cargo test --locked --manifest-path clients/Cargo.toml --workspace
 
 A primeira execução encontrou quatro falhas. Duas eram expectativas incorretas do corpus: digitar sem campo UIA confiável pede confirmação, e o cliente simulado nega. Elas foram corrigidas para exigir confirmação e nenhum despacho. As duas expectativas de fallback dos casos open foram preservadas e continuam vermelhas.
 
-A regressão focada existente terminou com saída 0 e quatro marcações de skip. Rust completo: saída 0, 372 passed e 1 ignored; testes de desktop físico retornam sem executar com FREEFALL_WINDOWS_E2E=0 e não contam como validação física. Python completo: em andamento. Ruff indisponível no venv (No module named ruff); nenhuma dependência instalada. Nenhuma modificação em produção ou nos sete arquivos da conversa por voz.
+A regressão focada existente terminou com saída 0 e quatro marcações de skip. Rust completo: saída 0, 372 passed e 1 ignored; testes de desktop físico retornam sem executar com FREEFALL_WINDOWS_E2E=0 e não contam como validação física. Python completo na primeira versão coletada: saída 1, 3.902 passed, 78 skipped e 5 failed em 582,20 s. Quatro falhas eram os casos do corpus antes da correção das expectativas de digitação; a quinta foi git ls-files retornando 128 no teste de marcadores de conflito. A causa desse erro Git não foi determinada. Após a correção, nova execução de tests/test_ci_gate.py junto ao corpus: 98 passed, 2 failed em 3,17 s; o erro Git não se reproduziu. A suíte completa não foi repetida após a correção das duas expectativas. Ruff indisponível no venv (No module named ruff); nenhuma dependência instalada. Nenhuma modificação em produção ou nos sete arquivos da conversa por voz.
 
 Ponytail: reutilizados Hub, helpers WebSocket e fakes existentes; nenhuma dependência nova. O runner e a suíte compartilham a mesma função de execução para evitar dois caminhos de validação.
+
+## 8. Checkpoint e próxima decisão
+
+Entrega iniciada pelo Antigravity, revisada e testada no Windows pelo integrador. PR de acompanhamento: [#42](https://github.com/theobarros22/skydiver-for-windows/pull/42), em rascunho e sem merge. O plano está na main via PR #40.
+
+Antes da Etapa 2, analisar como os executores interpretam nomes de aplicativo em open: argumentos reais versus nome literal, resolução de alvo, confirmação e comportamento quando o nome não existe. Não executar os exemplos destrutivos. Definir a política desejada e escrever testes do executor com fakes antes de qualquer mudança em produção. Os dois testes vermelhos expressam a política de fallback proposta pelo corpus; não provam uma vulnerabilidade explorável.
+
+Graphify update concluiu com saída 0, sem LLM: 8.547 nós, 20.211 arestas. Dez arquivos de dados não geraram nós. A consulta posterior explain run_case_via_session ficou sem resposta e foi encerrada; o mapa gerado continua local e ignorado pelo Git.
