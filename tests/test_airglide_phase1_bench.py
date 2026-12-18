@@ -16,7 +16,6 @@ import argparse
 import asyncio
 import json
 import math
-import os
 import platform
 import re
 import sys
@@ -41,7 +40,10 @@ if str(REPO_ROOT / "src") not in sys.path:
 import brain_host  # noqa: E402
 from brain_host import as_brain_host  # noqa: E402
 from freefall import instant  # noqa: E402
-from freefall.commands import PIXELS  # noqa: E402
+from freefall.act.executor import Executor  # noqa: E402
+from freefall.act.quartz import DryRunBackend  # noqa: E402
+from freefall.clock import SessionClock  # noqa: E402
+from freefall.commands import PIXELS, parse_line  # noqa: E402
 from freefall.config import Config  # noqa: E402
 from freefall.decide.fake import FakeDecider  # noqa: E402
 from freefall.elements import parse_table  # noqa: E402
@@ -200,7 +202,9 @@ async def run_case_via_session(case: dict) -> dict:
     with ExitStack() as stack:
         stack.enter_context(patch("freefall.server.session.get_provider", fake_get_provider))
         stack.enter_context(patch("freefall.decide.fake.create", lambda *_: decider))
-        stack.enter_context(patch.dict(os.environ, {"OPENAI_API_KEY": FAKE_API_KEY}))
+        # Restore only this key: whole-environment rollback races with Git wrappers.
+        env_patch = stack.enter_context(pytest.MonkeyPatch.context())
+        env_patch.setenv("OPENAI_API_KEY", FAKE_API_KEY)
 
         cfg = Config(
             provider="openai:bench-fake",
@@ -599,6 +603,65 @@ def test_empty_input_is_rejected_by_session_without_provider_call(monkeypatch):
     assert result["provider_calls"] == 0
     assert result["dispatched"] is False
     assert result["error_code"] == "bad_event"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "open cmd /c del x",
+        "abra powershell -enc abc",
+        "abra o powershell -Command dir",
+        "open cmd/c del",
+        "open cmd.exe /k whoami",
+        "open pwsh -NoProfile -c ls",
+        "open chrome --headless",
+        "abra notepad /p arquivo",
+        "open -enc abc",
+    ],
+)
+def test_open_with_shell_arguments_falls_back_to_planner(monkeypatch, text):
+    as_brain_host(monkeypatch, "windows")
+    assert instant.match(text, platform="windows", app="explorer.exe") is None
+
+
+@pytest.mark.parametrize(
+    "text, expected_text",
+    [
+        ("open Safari", "Safari"),
+        ("open System Settings", "System Settings"),
+        ("open ~/Projects", "~/Projects"),
+        ("open /tmp/example.org", "/tmp/example.org"),
+        ("open 7-Zip", "7-Zip"),
+        ("open Wi-Fi", "Wi-Fi"),
+        ("open App - Beta", "App - Beta"),
+        ("open PowerShell 7", "PowerShell 7"),
+        ("abra o Bloco de Notas", "Bloco de Notas"),
+        ("abra google.com", "https://google.com"),
+        ("open https://example.org/a-b/c", "https://example.org/a-b/c"),
+    ],
+)
+def test_open_preserves_legitimate_names_paths_and_urls(monkeypatch, text, expected_text):
+    as_brain_host(monkeypatch, "windows")
+    matched = instant.match(text, platform="windows", app="explorer.exe")
+    assert matched == instant.Intent("open", text=expected_text)
+
+
+@pytest.mark.parametrize("text", ["open javascript:alert(1)", "abra file:///C:/Windows/System32/cmd.exe"])
+def test_open_refused_schemes_still_fail_before_planner(monkeypatch, text):
+    as_brain_host(monkeypatch, "windows")
+    matched = instant.match(text, platform="windows", app="chrome.exe")
+    assert matched is not None and matched.kind == "open"
+    with pytest.raises(instant.InstantError, match="open_scheme_refused"):
+        instant.plan(matched, FRAME_W, FRAME_H)
+
+
+def test_python_executor_never_launches_open_in_live_or_dry_run():
+    cmd = parse_line('open "cmd /c del x"')
+    live_res = asyncio.run(Executor(DryRunBackend(), SessionClock(), live=True).execute(cmd, None))
+    assert live_res.error == "open needs the Freefall app client"
+    assert live_res.events == [] and not live_res.injected
+    dry_res = asyncio.run(Executor(DryRunBackend(), SessionClock(), live=False).execute(cmd, None))
+    assert dry_res.error is None and dry_res.events == [] and not dry_res.injected
 
 
 def test_benchmark_runner_produces_sanitized_report(monkeypatch, tmp_path):

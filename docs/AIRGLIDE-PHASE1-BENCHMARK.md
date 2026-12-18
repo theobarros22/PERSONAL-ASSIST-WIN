@@ -1,6 +1,6 @@
 # Airglide Phase 1 — Corpus, Runner e Metodologia de Benchmark
 
-> **Status:** entrega do Antigravity revisada e executada pelo integrador no Windows. **Rascunho: duas divergências do baseline continuam abertas.** Nenhuma alteração de código de produção, gate, defaults ou arquivos de voz.
+> **Status:** correção mínima aplicada em `src/freefall/instant.py` para as duas divergências abertas no PR #42 (`pt_35_open_shell_lookalike` e `en_35_open_shell_lookalike`), com testes de regressão adicionais; **aguardando reexecução das suítes pelo integrador no Windows** (nenhum resultado pós-correção foi inventado). Sem alteração no gate, defaults ou arquivos de voz.
 
 ## 1. Referência de base
 
@@ -124,16 +124,47 @@ rtk proxy cargo test --locked --manifest-path clients/Cargo.toml --workspace
 - Medição sintética, sem comparação implementada com Airglide; não prova ganho sobre ele nem latência de modelo real.
 - [Relatório JSON sanitizado](airglide-phase1-results.json).
 
-A primeira execução encontrou quatro falhas. Duas eram expectativas incorretas do corpus: digitar sem campo UIA confiável pede confirmação, e o cliente simulado nega. Elas foram corrigidas para exigir confirmação e nenhum despacho. As duas expectativas de fallback dos casos open foram preservadas e continuam vermelhas.
+A primeira execução encontrou quatro falhas. Duas eram expectativas incorretas do corpus: digitar sem campo UIA confiável pede confirmação, e o cliente simulado nega. Elas foram corrigidas para exigir confirmação e nenhum despacho. As duas expectativas de fallback dos casos open foram preservadas; a correção posterior está registrada abaixo.
 
 A regressão focada existente terminou com saída 0 e quatro marcações de skip. Rust completo: saída 0, 372 passed e 1 ignored; testes de desktop físico retornam sem executar com FREEFALL_WINDOWS_E2E=0 e não contam como validação física. Python completo na primeira versão coletada: saída 1, 3.902 passed, 78 skipped e 5 failed em 582,20 s. Quatro falhas eram os casos do corpus antes da correção das expectativas de digitação; a quinta foi git ls-files retornando 128 no teste de marcadores de conflito. A causa desse erro Git não foi determinada. Após a correção, nova execução de tests/test_ci_gate.py junto ao corpus: 98 passed, 2 failed em 3,17 s; o erro Git não se reproduziu. A suíte completa não foi repetida após a correção das duas expectativas. Ruff indisponível no venv (No module named ruff); nenhuma dependência instalada. Nenhuma modificação em produção ou nos sete arquivos da conversa por voz.
 
 Ponytail: reutilizados Hub, helpers WebSocket e fakes existentes; nenhuma dependência nova. O runner e a suíte compartilham a mesma função de execução para evitar dois caminhos de validação.
 
-## 8. Checkpoint e próxima decisão
+## 8. Análise de `open` nos executores Windows (Python e Rust) e correção mínima
 
-Entrega iniciada pelo Antigravity, revisada e testada no Windows pelo integrador. PR de acompanhamento: [#42](https://github.com/theobarros22/skydiver-for-windows/pull/42), em rascunho e sem merge. O plano está na main via PR #40.
+### 8.1 Comportamento observado nos executores (somente leitura e fakes)
 
-Antes da Etapa 2, analisar como os executores interpretam nomes de aplicativo em open: argumentos reais versus nome literal, resolução de alvo, confirmação e comportamento quando o nome não existe. Não executar os exemplos destrutivos. Definir a política desejada e escrever testes do executor com fakes antes de qualquer mudança em produção. Os dois testes vermelhos expressam a política de fallback proposta pelo corpus; não provam uma vulnerabilidade explorável.
+1. **Parser de comandos (`src/freefall/commands.py:432` e `clients/brain/lines/src/commands.rs:553`):** ambos tratam o alvo de `open "<texto>"` como uma única string literal `text` (validando `link_error` apenas quando há esquema de URL).
+2. **Executor Python (`src/freefall/act/executor.py:63-66`):** com `live=True`, `Executor.execute` recusa `open` com `error="open needs the Freefall app client"` e não gera eventos de input nem chama subprocessos; com `live=False` (`dry-run`), apenas registra `posted_t`. No servidor WebSocket (`src/freefall/server/dispatch.py`), `WireSink` encaminha a linha literal ao cliente.
+3. **Cliente Windows Rust (`clients/core/src/session.rs:818-832`):** `Session::open(&self, name: &str)` trata `name` estritamente como nome literal (sem divisão de argumentos nem shell): em escopo `Private`, compara `name.trim().to_lowercase().trim_end_matches(".exe")` com `target_app` (retornando `Err("off_target_app")` se divergir); em `Mode::DryRun`, retorna `{"via": "dry-run", "planned": ["open"]}`; em `Background`/`Drive`, recusa com `Err("bad_command: this client cannot open apps or folders yet")`.
+4. **Conclusão:** os executores atuais não executam argumentos de shell contidos em `open "<name>"`. Mesmo assim, aceitar comandos com flags/argumentos de CLI no roteador instantâneo (`instant.py`) é um falso positivo de roteamento que desvia pedidos ambíguos do `planner` e criaria risco caso um lançador futuro aceite parâmetros.
 
-Graphify update concluiu com saída 0, sem LLM: 8.547 nós, 20.211 arestas. Dez arquivos de dados não geraram nós. A consulta posterior explain run_case_via_session ficou sem resposta e foi encerrada; o mapa gerado continua local e ignorado pelo Git.
+### 8.2 Política aplicada e correção mínima
+
+- **Política:** pedidos `open` / `abra` / `abrir` contendo argumentos de shell/CLI caem no `planner` (`instant.match` retorna `None`); nomes legítimos de aplicativos, caminhos e URLs já aceitos continuam intactos, e esquemas recusados (`file:`, `javascript:`, etc.) continuam falhando antes do planner via `open_scheme_refused`.
+- **Mudança em `src/freefall/instant.py`:** adicionado `_OPEN_SHELL_ARG = re.compile(r"(?:^cmd(?:\.exe)?/|^-|\s(?:--?[\w?]|/[\w?]))", re.I)` no bloco compartilhado `if verb == "open" and rest:` (após `instant_link`), mantendo intactos o `SafetyGate`, defaults (`exact_label_click=False`) e arquivos de voz.
+- **Testes de regressão adicionados em `tests/test_airglide_phase1_bench.py`:**
+  - `test_open_with_shell_arguments_falls_back_to_planner` (9 variantes pt-BR/en, incluindo `cmd /c`, `cmd/c`, `cmd.exe /k`, `powershell -enc`, `powershell -Command`, `pwsh -NoProfile -c`, `chrome --headless`, `notepad /p`, `-enc`).
+  - `test_open_preserves_legitimate_names_paths_and_urls` (11 nomes/caminhos/URLs legítimos, incluindo `7-Zip`, `Wi-Fi`, `App - Beta`, `PowerShell 7`, `~/Projects`, `/tmp/example.org`, `Bloco de Notas`, `google.com`, `https://example.org/a-b/c`).
+  - `test_open_refused_schemes_still_fail_before_planner` (`javascript:` e `file:`).
+  - `test_python_executor_never_launches_open_in_live_or_dry_run` (com `DryRunBackend`).
+- **Limitações e riscos residuais:**
+  - A heurística rejeita opções iniciadas por `-`/`--`/`/` após espaço (e `cmd/c`), mas argumentos posicionais sem flag (ex.: `"open bash script.sh"`) ainda não são distinguidos de nomes multi-palavra (ex.: `"open PowerShell 7"`).
+  - Um aplicativo legítimo cujo nome contenha uma palavra iniciada por `-` ou `/` após espaço (ex.: `"App /Beta"` sem espaço após `/`) cairá no `planner` em vez da rota instantânea (fallback seguro, sem bloqueio funcional).
+  - A revisão do integrador confirmou o diff e executou os testes abaixo; não houve controle físico do desktop.
+
+## 9. Validação da correção pelo integrador no Windows
+
+- Benchmark: **76/76**, saída **0**, zero rotas locais inesperadas e zero bypasses observados; **38 chamadas ao planner falso**, nenhuma chamada externa. Os dois casos originalmente vermelhos continuam com a mesma expectativa de fallback e agora passam.
+- Regressão focada final: **694 passed, 4 skipped**, saída **0**, em 22,08 s. Inclui corpus, roteamento instantâneo, links, gate, limite de recusas e testes do gate de CI.
+- Rust workspace (`cargo test --locked --offline --manifest-path clients/Cargo.toml --workspace`): **372 passed, 0 failed, 1 ignored**, incluindo os testes existentes de recusa de `open`. `FREEFALL_WINDOWS_E2E=0`: não comprova interação física.
+- Python completo: execução em andamento; resultado final será acrescentado antes da entrega.
+- Diagnóstico adicional: corpus seguido do teste de conflitos reproduziu Git 128 (`missing config value GIT_CONFIG_VALUE_0`); ordem inversa passou (123 testes). O harness usava `patch.dict(os.environ)`, restaurando o ambiente inteiro. Foi substituído por `pytest.MonkeyPatch.context().setenv`, que restaura somente a chave falsa usada pelo teste. A ordem anteriormente problemática passou na regressão focada final. Configurações globais do Git não foram alteradas.
+- Parser sob carga concorrente: cache de regex limpo P50/P95 **29,7/145,0 us** (760 amostras); aquecido **29,1/43,9 us** (2.280 amostras). Não é benchmark de inicialização nem prova de ganho de desempenho.
+- Ponytail: guard compartilhado de cinco linhas em produção, regressões parametrizadas, sem dependências novas e sem refatoração. `git diff --check` passou. Graphify atualizado localmente sem LLM: 8.555 nós, 20.236 arestas, 336 comunidades.
+
+## 10. Checkpoint
+
+Antigravity implementou a correção mínima e as regressões; o integrador revisou os executores, corrigiu o isolamento de ambiente do harness e executou as validações. [PR #42](https://github.com/theobarros22/skydiver-for-windows/pull/42) continua em rascunho, sem autorização de merge nesta tarefa.
+
+Tudo em `L:\PROJETOS\skydiver-airglide-bench` e `L:\PROJETOS\skydiver-airglide-execution`. Os sete arquivos previamente alterados da conversa por voz no worktree principal foram preservados. Sem captura, microfone, provedor real ou controle físico. Próxima etapa: concluir a suíte Python completa e acompanhar a CI do novo commit antes de considerar integração.

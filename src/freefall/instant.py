@@ -58,6 +58,10 @@ _TASKY = re.compile(
 )
 _ARTICLE = re.compile(r"^(a|an|the|my|some|this|that|new)\b", re.I)
 _OPEN_NAME = re.compile(r"^[\w .'&+~/-]+$")
+# CLI/shell argument tokens after an app name ("-enc", "--headless", "/c", "cmd/c"):
+# keep hyphenated app names ("7-Zip", "Wi-Fi"), spaced dashes ("App - Beta"),
+# and paths starting at the first token ("~/Projects", "/tmp/example.org").
+_OPEN_SHELL_ARG = re.compile(r"(?:^cmd(?:\.exe)?/|^-|\s(?:--?[\w?]|/[\w?]))", re.I)
 _POLITE = re.compile(r"^(?:please\s+|hey\s+freefall[,\s]+|freefall[,\s]+|can you\s+|could you\s+)+", re.I)
 # For trailing words (also app, folder and key below), match only the last
 # separator and strip the rest. On a miss, \s+ retries at every space in a run.
@@ -468,6 +472,7 @@ def match(
             or len(name) > MAX_OPEN_CHARS
             or len(name.split()) > 4
             or not _OPEN_NAME.match(name)
+            or _OPEN_SHELL_ARG.search(name)
             or _ARTICLE.match(name)
             or _TASKY.search(name)
             or name.lower() in {"tab", "window", "it", "this", "that", "up", "a new tab", "new tab"}
