@@ -16,7 +16,7 @@ import pytest
 from freefall.decide.fake import FakeDecider
 from brain_host import as_brain_host
 from test_background_recovery import planner, refuse
-from test_server import DELETE, ack, client, send, until
+from test_server import DELETE, ack, client, frame, send, until
 
 
 async def answer(ws, approved):
@@ -55,11 +55,12 @@ def run_task(monkeypatch, turns, step_done, script):
     return asyncio.run(run()), seen
 
 
-async def approve_then_refuse(ws):
+async def approve_then_refuse(ws, seq=18):
     await answer(ws, True)
     first = (await until(ws, "computer.commands"))["cmds"][0]
     assert first["line"] == DELETE
     await refuse(ws, first, "element_disabled")
+    await ws.send(frame(seq))
 
 
 @pytest.mark.parametrize("step_done", [0.95, 0.1])
@@ -94,8 +95,8 @@ def test_a_third_identical_attempt_is_neither_asked_nor_posted(monkeypatch):
     as_brain_host(monkeypatch, "macos")
 
     async def script(ws):
-        await approve_then_refuse(ws)
-        await approve_then_refuse(ws)  # the retry asked again
+        await approve_then_refuse(ws, 18)
+        await approve_then_refuse(ws, 19)  # the retry asked again
         return await to_the_end(ws)
 
     (state, posted, asked), _ = run_task(monkeypatch, [[DELETE], [DELETE], [DELETE]], 0.1, script)
