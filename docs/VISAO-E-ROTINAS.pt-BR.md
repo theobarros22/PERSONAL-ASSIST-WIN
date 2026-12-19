@@ -56,7 +56,7 @@ Na repetição com os arquivos desta branch a mediana passou de 52,1542 para 11,
 
 ### Fila de implementação proposta
 
-Cada linha é um PR independente ou uma série curta. V1 concluída dentro dos limites descritos acima. Não misturar as mudanças do cliente de bandeja ou do leitor L1 com estes ensaios.
+Cada linha é um PR independente ou uma série curta. V1 concluída dentro dos limites descritos acima. A1 concluída: `act` e `draw` recusam inteiro um lote com mais de 12 linhas, com zero despachos e erro explícito. Não misturar as mudanças do cliente de bandeja ou do leitor L1 com estes ensaios.
 
 | Ordem | Mudança | Teste que decide a entrega |
 | --- | --- | --- |
