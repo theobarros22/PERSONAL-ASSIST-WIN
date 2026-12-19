@@ -33,7 +33,9 @@ pub fn link_error(name: &str) -> Option<&'static str> {
     }
 }
 
-/// `^[a-zA-Z][a-zA-Z0-9+.-]*:`: the index of the colon.
+/// `^[a-zA-Z][a-zA-Z0-9+.-]+:`: the index of the colon. Two or more
+/// characters: a single letter and a colon is a Windows drive (`C:\Users`,
+/// `C:/x`, `D:file`), a local path for the client, never a URL scheme.
 fn scheme_end(name: &str) -> Option<usize> {
     let b = name.as_bytes();
     if !b.first()?.is_ascii_alphabetic() {
@@ -43,7 +45,7 @@ fn scheme_end(name: &str) -> Option<usize> {
         .iter()
         .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'+' | b'.' | b'-'))
         .count();
-    (b.get(i) == Some(&b':')).then_some(i)
+    (i >= 2 && b.get(i) == Some(&b':')).then_some(i)
 }
 
 /// `[\s\\"<>]|%(?![0-9a-fA-F]{2})`.
@@ -309,11 +311,17 @@ mod tests {
             "mailto:a@example.org",
             "mailto:a@example.org?subject=Hi%20there&body=x",
             "https://example.org/%C3%A9",
+            "C:\\Users\\a\\doc.pdf",
+            "C:/x/y.txt",
+            "D:relative",
+            "C:",
         ] {
             assert_eq!(link_error(ok), None, "{ok}");
         }
         for (bad, why) in [
             ("file:///etc/passwd", REFUSED),
+            ("ab:c", REFUSED),
+            ("ms-settings:display", REFUSED),
             ("javascript:alert(1)", REFUSED),
             ("https://a b", INVALID),
             ("https://example.org/%zz", INVALID),

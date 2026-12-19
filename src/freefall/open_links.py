@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from urllib.parse import unquote, urlsplit
 
-SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+# Two or more characters: a single letter and a colon is a Windows drive
+# (C:\Users, C:/x, D:file), a local path for the client, never a URL scheme.
+SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]+:")
 # Never infer a web address from an absolute path or an application suffix.
 _DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", re.I | re.ASCII)
 REFUSED = "open_scheme_refused: use an HTTP or HTTPS link or a mailto draft"

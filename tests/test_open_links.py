@@ -6,6 +6,7 @@ import pytest
 
 from freefall import instant
 from freefall.commands import Command, Rejected, parse_line, quote
+from freefall.open_links import instant_link, link_error
 from freefall.safety.gate import SafetyGate
 from test_brain import make
 from test_instant import ack, client, send, until
@@ -99,3 +100,31 @@ def test_wire_opens_without_planner_and_refuses_unknown_scheme():
             await asyncio.wait_for(session.job, 2)
 
     asyncio.run(asyncio.wait_for(run(), 6))
+
+
+# W1: a drive letter is a local path for the client, not a URL scheme.
+DRIVE_PATHS = [r"C:\Users\a\doc.pdf", "C:/x/y.txt", "D:relative", r"e:\Projetos", "C:"]
+
+
+@pytest.mark.parametrize("path", DRIVE_PATHS)
+def test_drive_path_is_a_local_name_and_still_gated(path):
+    assert link_error(path) is None
+    assert instant_link(path) is None  # never turned into a web address
+    cmd = parse_line("open " + quote(path))
+    assert isinstance(cmd, Command) and cmd.args["text"] == path
+    assert SafetyGate(platform="macos").needs_risk_check(cmd)
+
+
+@pytest.mark.parametrize("path", [r"C:\Users\a\doc.pdf", "C:/x/y.txt", "D:relative"])
+def test_instant_open_leaves_a_drive_path_to_the_planner(path):
+    # Before W1 the instant path took "C:" for a scheme and refused the request.
+    # A path is not an app name: no instant command, the planner writes the gated line.
+    assert instant.match("open " + path) is None
+    assert instant.match("open " + quote(path)) is None
+
+
+@pytest.mark.parametrize("address", ["ms-settings:display", "xx:abc", "file:C:/x", "ab:c"])
+def test_two_letter_and_longer_schemes_stay_refused(address):
+    assert link_error(address) is not None
+    cmd = parse_line("open " + quote(address))
+    assert isinstance(cmd, Rejected) and "open_scheme_refused" in cmd.reason
