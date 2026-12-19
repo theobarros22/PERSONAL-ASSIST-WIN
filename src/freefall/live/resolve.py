@@ -310,6 +310,33 @@ def _top_layer(cs: list[dict]) -> list[dict]:
     return layered if len(layered) == 1 else cs
 
 
+def _column_header(cs: list[dict]) -> dict | None:
+    """Of equal names, the header of a list column: one button whose
+    automation id is shared by two or more cells right below it, inside its
+    horizontal span (Explorer's "Tamanho" header above each file's
+    "Tamanho" cell). The cells repeat the column name for screen readers;
+    they are not what "click Tamanho" means. None for any other tie."""
+    heads = [c for c in cs if role_of(c) in BUTTON_ROLES]
+    if len(heads) != 1:
+        return None
+    head = heads[0]
+    key = head.get("id")
+    cells = [c for c in cs if c is not head]
+    if not key or len(cells) < 2:
+        return None
+    left, right = head.get("x", 0), head.get("x", 0) + head.get("w", 0)
+    for c in cells:
+        mid = c.get("x", 0) + c.get("w", 0) / 2
+        if (
+            role_of(c) not in TEXT_ROLES | {"cell"}
+            or c.get("id") != key
+            or c.get("y", 0) <= head.get("y", 0)
+            or not left <= mid <= right
+        ):
+            return None
+    return head
+
+
 def exact_ax(target: str, candidates: list[dict]) -> AxMatch | None:
     """Elements whose whole name is what the user said, ignoring only filler
     words around it ("aperte o botão Voltar" -> "Voltar"), case and accents.
@@ -342,6 +369,8 @@ def exact_ax(target: str, candidates: list[dict]) -> AxMatch | None:
     enabled = _top_layer([c for c in cs if c.get("enabled") is not False])
     if len(enabled) == 1:
         return AxMatch(enabled[0], 1.0, exact=True)
+    if (head := _column_header(enabled)) is not None:
+        return AxMatch(head, 1.0, exact=True)
     if enabled:
         return AxMatch(score=1.0, exact=True, refusal="tie", options=[describe(c) for c in enabled[:5]])
     return AxMatch(score=1.0, exact=True, refusal="disabled", options=[describe(c) for c in cs[:5]])
