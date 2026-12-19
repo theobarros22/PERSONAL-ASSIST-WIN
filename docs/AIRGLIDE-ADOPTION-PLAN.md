@@ -84,6 +84,8 @@ Compare the current card against Airglide's target watcher and keyboard guard. A
 
 Acceptance: each stale/unauthorized confirmation blocks execution; complete request text remains available; existing secure overlay, capture exclusion and emergency stop stay intact. Begin with unit/fake tests. Real Win32 interaction requires explicit authorization and a dedicated isolated fixture.
 
+Implementation and regression evidence: [Phase 4 report](AIRGLIDE-PHASE4.md). Physical desktop acceptance remains a separate authorized task.
+
 ## Phase 5 — voice UX, after the current voice work merges
 
 This phase is blocked on integration of the existing conversation branch. It must be a new coordinated PR, never a concurrent edit to that work.
@@ -117,6 +119,7 @@ Roll out one phase per PR with its own rollback (revert that PR); never merge an
 
 ## Executor prompt and checkpoint
 
-Copy the [executor prompt](AIRGLIDE-EXECUTOR-PROMPT.md). Begin with Phase 1 only.
-Completed: source comparison, integration map, scope boundaries, #39 merge and this plan.
-Pending: all Airglide-inspired implementation, benchmark measurements and hardware validation.
+The [executor prompt](AIRGLIDE-EXECUTOR-PROMPT.md) records the original assignment; do not restart completed phases.
+Completed on main: Phase 1 ([benchmark](AIRGLIDE-PHASE1-BENCHMARK.md), #42), Phase 2 ([report](AIRGLIDE-PHASE2.md), #43), Phase 3 ([report](AIRGLIDE-PHASE3.md), #44).
+Phase 4: [implementation, validation and handoff](AIRGLIDE-PHASE4.md), branch `feat/airglide-phase4`; integration requires review and authorization.
+Pending: physical desktop acceptance and the separately coordinated phases 5 and 6. Phase 5 remains blocked on existing voice integration.

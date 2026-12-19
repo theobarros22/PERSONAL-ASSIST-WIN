@@ -129,8 +129,9 @@ def test_piped_stdin_is_read_as_before(monkeypatch):
 
 
 class FakeConsole:
-    def __init__(self, keys: str | None):
+    def __init__(self, keys: str | None, repeat: str = "y"):
         self.keys = list(keys) if keys is not None else None
+        self.repeat = repeat
         self.read = 0
 
     def kbhit(self) -> bool:
@@ -138,7 +139,7 @@ class FakeConsole:
 
     def getwch(self) -> str:
         self.read += 1
-        return "y" if self.keys is None else self.keys.pop(0)
+        return self.repeat if self.keys is None else self.keys.pop(0)
 
 
 class FakeTty(io.StringIO):
@@ -161,6 +162,46 @@ def test_windows_console_that_never_empties_does_not_approve(monkeypatch):
     monkeypatch.setattr(sys, "stdin", FakeTty("y\n"))
     monkeypatch.setattr(sys, "stdout", io.StringIO())
     assert confirm_send() is False
+
+
+@pytest.mark.parametrize("held_key", ["\r", "\n", " "])
+def test_windows_console_held_enter_or_space_before_prompt_does_not_approve(monkeypatch, held_key):
+    console = FakeConsole(None, repeat=held_key)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "msvcrt", types.SimpleNamespace(kbhit=console.kbhit, getwch=console.getwch))
+    monkeypatch.setattr(sys, "stdin", FakeTty("y\n"))
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    assert confirm_send() is False
+
+
+@pytest.mark.parametrize(
+    ("queued", "after"),
+    [
+        ("\r", "\n"),
+        (" ", " \n"),
+        (" \r\r", "\n"),
+        ("y\r", "\n"),
+        ("yes\r", "n\n"),
+    ],
+)
+def test_windows_console_queued_enter_space_or_yes_before_prompt_is_drained_and_denied(monkeypatch, queued, after):
+    console = FakeConsole(queued)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "msvcrt", types.SimpleNamespace(kbhit=console.kbhit, getwch=console.getwch))
+    monkeypatch.setattr(sys, "stdin", FakeTty(after))
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    assert confirm_send() is False
+    assert console.keys == [] and console.read == len(queued)
+
+
+def test_windows_console_explicit_yes_after_draining_queued_enter_and_space_approves(monkeypatch):
+    console = FakeConsole(" \r")
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "msvcrt", types.SimpleNamespace(kbhit=console.kbhit, getwch=console.getwch))
+    monkeypatch.setattr(sys, "stdin", FakeTty("y\n"))
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    assert confirm_send() is True
+    assert console.keys == [] and console.read == 2
 
 
 @posix_only

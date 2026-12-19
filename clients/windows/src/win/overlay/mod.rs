@@ -35,7 +35,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::{Mutex, RwLock};
 
 use windows::Win32::Foundation::POINT;
-use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetForegroundWindow};
 
 use crate::consent_ui::Screen;
 
@@ -184,7 +184,10 @@ impl Screen for WinScreen {
         if pill::is_ready() { answer } else { Some(false) }
     }
 
-    fn withdraw(&mut self, _id: u32) {
+    fn withdraw(&mut self, id: u32) {
+        if let Ok(mut answers) = ANSWERS.lock() {
+            let _ = answers.as_mut().and_then(|a| a.remove(&id));
+        }
         emit(Event::Status {
             agent: AGENT.into(),
             state: "thinking".into(),
@@ -222,6 +225,11 @@ impl Screen for WinScreen {
             text: text.into(),
             id: 0,
         });
+    }
+
+    fn foreground_window(&mut self) -> Option<isize> {
+        // SAFETY: GetForegroundWindow is a read-only query; the handle is only compared.
+        Some(unsafe { GetForegroundWindow().0 as isize })
     }
 }
 
@@ -263,5 +271,36 @@ mod consent_tests {
         let mut screen = WinScreen { shown: true };
         on_click(42, "approve");
         assert_eq!(screen.answer(42), Some(false));
+    }
+
+    #[test]
+    fn withdraw_clears_queued_approval_for_question_id() {
+        let mut screen = WinScreen { shown: true };
+        on_click(143, "approve");
+        screen.withdraw(143);
+        let stored = ANSWERS.lock().unwrap().as_ref().and_then(|m| m.get(&143).copied());
+        assert_eq!(stored, None);
+    }
+
+    #[test]
+    fn non_approve_decisions_never_map_to_true() {
+        for (idx, decision) in ["deny", "", "APPROVE", "yes", "true"].into_iter().enumerate() {
+            let id = 144 + idx as u32;
+            on_click(id, decision);
+            let stored = ANSWERS.lock().unwrap().as_mut().and_then(|m| m.remove(&id));
+            assert_eq!(stored, Some(false), "decision {decision:?} must not approve");
+        }
+    }
+
+    #[test]
+    fn question_ids_are_isolated_for_repeated_denied_actions() {
+        on_click(160, "deny");
+        on_click(161, "approve");
+        let mut guard = ANSWERS.lock().unwrap();
+        let map = guard.as_mut().unwrap();
+        assert_eq!(map.remove(&160), Some(false));
+        assert_eq!(map.get(&161), Some(&true));
+        assert_eq!(map.remove(&161), Some(true));
+        assert_eq!(map.get(&162), None);
     }
 }

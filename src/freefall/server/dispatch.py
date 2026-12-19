@@ -40,6 +40,21 @@ def _target_matches(session, cmd):
     return latest is not None and latest.get(cmd.args["el"]) == cmd.args["element"]
 
 
+def _frontmost_for_window_check(session):
+    """Normalized frontmost app when the client has reported one, else None."""
+    state = getattr(session, "state", None)
+    name = state.get("frontmost_app") if isinstance(state, dict) else None
+    return name if isinstance(name, str) else None
+
+
+def _window_changed(session, cmd):
+    """True when the foreground window changed between confirmation review and
+    execution in a mode where foreground focus receives input."""
+    if "front_approved" not in cmd.args:
+        return False
+    return _frontmost_for_window_check(session) != cmd.args["front_approved"]
+
+
 def _activates_focus(cmd):
     """Keys that activate whichever element currently holds keyboard focus."""
     return (cmd.verb in ("press", "hold") and presses_focus(cmd)) or (
@@ -246,6 +261,16 @@ class WireGate(SafetyGate):
             summary = f"{'; '.join(notes)}: {cmd.raw}"
         else:
             summary = cmd.raw + "".join(f" ({n})" for n in notes)
+        watch_window = s.mode == "drive" or not s.target_app
+        if watch_window and "frontmost_app" in s.state:
+            front_before = _frontmost_for_window_check(s)
+            has_front_before = True
+        elif s.mode == "drive" and s.target_app:
+            front_before = s.target_app
+            has_front_before = True
+        else:
+            front_before = None
+            has_front_before = False
         approved = await s.request(
             key,
             "confirm.request",
@@ -258,11 +283,13 @@ class WireGate(SafetyGate):
         await s.label("Working")
         if approved is not True:
             return False
+        if has_front_before:
+            cmd.args["front_approved"] = front_before
         if cmd.verb in COORD_VERBS:
             cmd.args["pixel_approved"] = True
         if _keys_to_focus(cmd):
             cmd.args["focus_approved"] = True
-        return _target_matches(s, cmd)
+        return _target_matches(s, cmd) and not _window_changed(s, cmd)
 
     async def finalize(self, cmd, v):
         v = self.ordered_verdict(cmd, v)
@@ -387,6 +414,7 @@ class WireSink(Executor):
         # The table may have changed during the last await, even after approval.
         if (
             not _target_matches(s, cmd)
+            or _window_changed(s, cmd)
             or _focus_moved_since_approval(cmd, self.focus())
             or stale(cmd, frame, s.ring.newest(), s.clock.now())
         ):

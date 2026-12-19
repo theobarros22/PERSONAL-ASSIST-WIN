@@ -27,6 +27,12 @@ pub trait Screen {
     fn doing(&mut self, kind: &str);
     /// The run's state: thinking, done, stopped, error, idle.
     fn status(&mut self, state: &str, text: &str);
+    /// Handle of the foreground window when observable (`None` in fakes
+    /// without window tracking). A change while a confirmation card is open
+    /// invalidates the card so an approval cannot land on another window.
+    fn foreground_window(&mut self) -> Option<isize> {
+        None
+    }
 }
 
 /// The text of the drive question.
@@ -63,18 +69,37 @@ impl<S: Screen> OverlayConsent<S> {
     }
 
     /// Show `text` and wait for Approve; anything else within `wait` is no.
-    fn question(&mut self, text: &str, wait: Duration, stopped: Stopped) -> bool {
+    /// When `watch_foreground` is true and the screen reports the foreground
+    /// window, a window/focus change while the card is open withdraws the card
+    /// and denies the request.
+    fn question(&mut self, text: &str, wait: Duration, stopped: Stopped, watch_foreground: bool) -> bool {
         self.next_id = self.next_id.wrapping_add(1).max(1);
         let id = self.next_id;
+        let initial_fg = if watch_foreground {
+            self.screen.foreground_window()
+        } else {
+            None
+        };
         if stopped() || !self.screen.ask(id, text) {
             return false;
         }
         let deadline = (self.now)() + wait;
         loop {
-            if stopped() {
+            if stopped() || (self.now)() >= deadline {
+                break;
+            }
+            if initial_fg.is_some() && self.screen.foreground_window() != initial_fg {
                 break;
             }
             if let Some(yes) = self.screen.answer(id) {
+                if yes
+                    && ((self.now)() >= deadline
+                        || stopped()
+                        || (initial_fg.is_some() && self.screen.foreground_window() != initial_fg))
+                {
+                    self.screen.withdraw(id);
+                    return false;
+                }
                 // The pill goes back to "Thinking" on a yes; the card goes on a no.
                 if yes {
                     self.screen.status("thinking", "");
@@ -151,11 +176,11 @@ pub fn action_kind(events: &[PlannedEvent]) -> Option<(Option<(i32, i32)>, Strin
 
 impl<S: Screen> Consent for OverlayConsent<S> {
     fn allow_drive(&mut self, wait: Duration, stopped: Stopped) -> bool {
-        self.question(DRIVE_QUESTION, wait, stopped)
+        self.question(DRIVE_QUESTION, wait, stopped, false)
     }
 
     fn confirm(&mut self, summary: &str, wait: Duration, stopped: Stopped) -> bool {
-        self.question(&confirm_text(summary, wait), wait, stopped)
+        self.question(&confirm_text(summary, wait), wait, stopped, true)
     }
 
     fn acting(&mut self, events: &[PlannedEvent]) {
@@ -183,6 +208,10 @@ mod tests {
         log: Rc<RefCell<Vec<String>>>,
         /// Polls before the answer comes, and the answer.
         answer_after: Rc<Cell<Option<(u32, bool)>>>,
+        /// Optional sequence of foreground window handles returned on each check;
+        /// when empty, falls back to `foreground`.
+        foreground: Rc<Cell<Option<isize>>>,
+        foreground_seq: Rc<RefCell<std::collections::VecDeque<Option<isize>>>>,
         up: bool,
     }
 
@@ -212,6 +241,13 @@ mod tests {
         }
         fn status(&mut self, state: &str, _text: &str) {
             self.log.borrow_mut().push(format!("status {state}"));
+        }
+        fn foreground_window(&mut self) -> Option<isize> {
+            if let Some(next) = self.foreground_seq.borrow_mut().pop_front() {
+                self.foreground.set(next);
+                return next;
+            }
+            self.foreground.get()
         }
     }
 
@@ -369,5 +405,102 @@ mod tests {
         fake.answer_after.set(Some((1, true)));
         assert!(c.confirm("Enviar mensagem", Duration::from_secs(10), &mut || false));
         assert_eq!(fake.log.borrow().last().unwrap(), "status thinking");
+    }
+
+    #[test]
+    fn stolen_focus_during_confirm_withdraws_and_blocks_approval() {
+        let fake = Fake {
+            up: true,
+            ..Default::default()
+        };
+        let mut c = ui(fake.clone());
+
+        // 1. Focus stolen by another window (100 -> 200) while waiting: withdraws and denies.
+        fake.foreground_seq
+            .borrow_mut()
+            .extend([Some(100), Some(100), Some(200)]);
+        fake.answer_after.set(Some((2, true)));
+        assert!(!c.confirm("Enviar mensagem", Duration::from_secs(10), &mut || false));
+        assert_eq!(fake.log.borrow().last().unwrap(), "withdraw 1");
+
+        // 2. Focus lost completely (100 -> 0) right as Approve lands: withdraws and denies.
+        fake.foreground_seq.borrow_mut().extend([Some(100), Some(100), Some(0)]);
+        fake.answer_after.set(Some((0, true)));
+        assert!(!c.confirm("Apagar arquivo", Duration::from_secs(10), &mut || false));
+        assert_eq!(fake.log.borrow().last().unwrap(), "withdraw 2");
+
+        // 3. Positive control: foreground stays on the same window -> Approve succeeds.
+        fake.foreground_seq.borrow_mut().clear();
+        fake.foreground.set(Some(100));
+        fake.answer_after.set(Some((1, true)));
+        assert!(c.confirm("Enviar mensagem", Duration::from_secs(10), &mut || false));
+        assert_eq!(fake.log.borrow().last().unwrap(), "status thinking");
+
+        // 4. Session-level allow_drive does not cancel on window transitions before session start.
+        fake.foreground_seq.borrow_mut().extend([Some(100), Some(200)]);
+        fake.answer_after.set(Some((1, true)));
+        assert!(c.allow_drive(Duration::from_secs(30), &mut || false));
+    }
+
+    #[test]
+    fn repeated_denied_action_gets_fresh_id_and_never_reuses_decision() {
+        let fake = Fake {
+            up: true,
+            ..Default::default()
+        };
+        let mut c = ui(fake.clone());
+        let summary = "Efetuar pagamento de R$ 150,00 para Loja Ficticia";
+
+        fake.answer_after.set(Some((0, false)));
+        assert!(!c.confirm(summary, Duration::from_secs(10), &mut || false));
+
+        fake.answer_after.set(Some((0, false)));
+        assert!(!c.confirm(summary, Duration::from_secs(10), &mut || false));
+
+        fake.answer_after.set(Some((0, true)));
+        assert!(c.confirm(summary, Duration::from_secs(10), &mut || false));
+
+        // After an earlier yes, repeating the same summary still requires a fresh decision.
+        fake.answer_after.set(Some((0, false)));
+        assert!(!c.confirm(summary, Duration::from_secs(10), &mut || false));
+
+        let log = fake.log.borrow();
+        let expected_text = format!("{summary} (no answer in 10 s means no)");
+        assert_eq!(log[0], format!("ask 1 {expected_text}"));
+        assert_eq!(log[1], "withdraw 1");
+        assert_eq!(log[2], format!("ask 2 {expected_text}"));
+        assert_eq!(log[3], "withdraw 2");
+        assert_eq!(log[4], format!("ask 3 {expected_text}"));
+        assert_eq!(log[5], "status thinking");
+        assert_eq!(log[6], format!("ask 4 {expected_text}"));
+        assert_eq!(log[7], "withdraw 4");
+    }
+
+    #[test]
+    fn emergency_stop_overrides_immediate_approval_and_withdraws() {
+        let fake = Fake {
+            up: true,
+            ..Default::default()
+        };
+        let mut c = ui(fake.clone());
+        fake.answer_after.set(Some((0, true)));
+        let mut checks = 0;
+        // Not stopped before ask(), stopped on the poll right as Approve is checked.
+        assert!(!c.confirm("Apagar arquivo", Duration::from_secs(10), &mut || {
+            checks += 1;
+            checks >= 3
+        }));
+        assert_eq!(fake.log.borrow().last().unwrap(), "withdraw 1");
+    }
+    #[test]
+    fn expired_confirmation_rejects_an_already_queued_approval() {
+        let fake = Fake {
+            up: true,
+            ..Default::default()
+        };
+        fake.answer_after.set(Some((0, true)));
+        let mut c = ui(fake.clone());
+        assert!(!c.confirm("Send", Duration::ZERO, &mut || false));
+        assert_eq!(fake.log.borrow().last().unwrap(), "withdraw 1");
     }
 }
