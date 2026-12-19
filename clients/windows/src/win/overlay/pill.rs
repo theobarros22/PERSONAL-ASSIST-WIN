@@ -281,10 +281,38 @@ fn is_own_input_extra(extra: usize) -> bool {
     extra == crate::keys::EXTRA_INFO
 }
 
-/// True while handling a Win32 mouse message injected by this agent's own SendInput.
-fn is_own_input() -> bool {
+/// Extra info attached to the current Win32 thread message (`dwExtraInfo` from SendInput).
+fn message_extra() -> usize {
     // SAFETY: GetMessageExtraInfo reads the current thread message's extra info.
-    is_own_input_extra(unsafe { GetMessageExtraInfo().0 as usize })
+    unsafe { GetMessageExtraInfo().0 as usize }
+}
+
+/// Pure mouse-down transition for the approval card: rejects the agent's own
+/// SendInput (`extra == EXTRA_INFO`) and presses during the `CARD_ARM` window.
+fn press_on_card(
+    hit: Option<Button>,
+    shown: Option<(u32, Instant)>,
+    extra: usize,
+    now: Instant,
+) -> Option<(Button, Instant)> {
+    hit.filter(|(_, id)| !is_own_input_extra(extra) && card_takes_presses(shown, *id, now))
+        .map(|h| (h, now))
+}
+
+/// Pure mouse-up transition for the approval card: consumes any armed press,
+/// rejects the agent's own SendInput (`extra == EXTRA_INFO`), and accepts only
+/// a press+release on the same button of the same card within `PRESS_HOLD`.
+fn release_on_card(
+    pressed: &mut Option<(Button, Instant)>,
+    released: Option<Button>,
+    extra: usize,
+    now: Instant,
+) -> Option<Button> {
+    let down = pressed.take();
+    if is_own_input_extra(extra) {
+        return None;
+    }
+    click(down, released, now)
 }
 
 /// Apply display affinity and verify `WDA_EXCLUDEFROMCAPTURE` actually took
@@ -321,16 +349,15 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LR
             let now = Instant::now();
             let shown = *SHOWN.lock().unwrap();
             // The agent's own press, or one on a card that has only just appeared, arms nothing.
-            let hit = button_at().filter(|(_, id)| !is_own_input() && card_takes_presses(shown, *id, now));
-            *PRESSED.lock().unwrap() = hit.map(|h| (h, now));
+            *PRESSED.lock().unwrap() = press_on_card(button_at(), shown, message_extra(), now);
             LRESULT(0)
         }
         WM_LBUTTONUP => {
-            let pressed = PRESSED.lock().unwrap().take();
-            if is_own_input() {
-                return LRESULT(0);
-            }
-            if let (Some((d, id)), Some(f)) = (click(pressed, button_at(), Instant::now()), ANSWER.get()) {
+            let mut pressed = PRESSED.lock().unwrap().take();
+            if let (Some((d, id)), Some(f)) = (
+                release_on_card(&mut pressed, button_at(), message_extra(), Instant::now()),
+                ANSWER.get(),
+            ) {
                 f(id, d);
             }
             LRESULT(0)
@@ -2000,9 +2027,15 @@ fn run(rx: mpsc::Receiver<Event>, started: mpsc::SyncSender<()>) -> Result<(), S
             paint_drawings(&mut p, now, &mons, &mut texts, &mut wraps);
             // the card takes clicks on its own pixels (transparent pixels still pass through); otherwise click-through
             let want = !hits.is_empty();
-            {
+            let card_changed = {
                 let mut shown = SHOWN.lock().unwrap();
-                *shown = card_shown(*shown, hits.first().map(|h| h.2), now);
+                let next = card_shown(*shown, hits.first().map(|h| h.2), now);
+                let changed = shown.map(|s| s.0) != next.map(|s| s.0);
+                *shown = next;
+                changed
+            };
+            if card_changed {
+                *PRESSED.lock().unwrap() = None;
             }
             *HITS.lock().unwrap() = hits;
             if want != clickable {
@@ -2748,5 +2781,84 @@ mod tests {
         let clamped = clamp_card_lines(&many, CARD_MAX_LINES);
         assert_eq!(clamped.len(), CARD_MAX_LINES);
         assert!(clamped.last().unwrap().ends_with('…'));
+    }
+
+    #[test]
+    fn synthetic_sendinput_cannot_arm_or_complete_approval() {
+        let t0 = Instant::now();
+        let armed = t0 + CARD_ARM;
+        let shown = card_shown(None, Some(9), t0);
+        let approve = ("approve", 9);
+
+        // 1. Agent-tagged mouse down + agent-tagged mouse up: never arms or approves.
+        let mut pressed = press_on_card(Some(approve), shown, crate::keys::EXTRA_INFO, armed);
+        assert!(pressed.is_none());
+        assert_eq!(
+            release_on_card(&mut pressed, Some(approve), crate::keys::EXTRA_INFO, armed),
+            None
+        );
+
+        // 2. Agent-tagged mouse down + human mouse up: still rejected.
+        let mut pressed = press_on_card(Some(approve), shown, crate::keys::EXTRA_INFO, armed);
+        assert!(pressed.is_none());
+        assert_eq!(release_on_card(&mut pressed, Some(approve), 0, armed), None);
+
+        // 3. Human mouse down + agent-tagged mouse up: rejected and consumes armed press
+        //    so a subsequent human release cannot salvage it.
+        let mut pressed = press_on_card(Some(approve), shown, 0, armed);
+        assert!(pressed.is_some());
+        assert_eq!(
+            release_on_card(&mut pressed, Some(approve), crate::keys::EXTRA_INFO, armed),
+            None
+        );
+        assert!(pressed.is_none());
+        assert_eq!(release_on_card(&mut pressed, Some(approve), 0, armed), None);
+
+        // 4. Positive control: human down after CARD_ARM + human up on same button approves.
+        let mut pressed = press_on_card(Some(approve), shown, 0, armed);
+        assert_eq!(release_on_card(&mut pressed, Some(approve), 0, armed), Some(approve));
+        assert!(pressed.is_none());
+    }
+
+    #[test]
+    fn repeated_card_rearms_cooldown_and_rejects_stale_press() {
+        let t0 = Instant::now();
+        let card1 = card_shown(None, Some(1), t0);
+        let t1 = t0 + CARD_ARM;
+        let mut pressed = press_on_card(Some(("approve", 1)), card1, 0, t1);
+        assert!(pressed.is_some());
+
+        // Card 1 is denied/withdrawn and card 2 opens for the repeated action.
+        let card2 = card_shown(card1, Some(2), t1);
+        assert_eq!(card2, Some((2, t1)));
+        // Stale press from card 1 cannot approve card 2.
+        assert_eq!(release_on_card(&mut pressed, Some(("approve", 2)), 0, t1), None);
+        // Immediate press on card 2 during CARD_ARM is rejected.
+        assert!(press_on_card(Some(("approve", 2)), card2, 0, t1 + Duration::from_millis(100)).is_none());
+        // Fresh human press after CARD_ARM on card 2 succeeds.
+        let t2 = t1 + CARD_ARM;
+        let mut pressed2 = press_on_card(Some(("approve", 2)), card2, 0, t2);
+        assert_eq!(
+            release_on_card(&mut pressed2, Some(("approve", 2)), 0, t2),
+            Some(("approve", 2))
+        );
+    }
+
+    #[test]
+    fn stopped_status_drops_waiting_card_immediately() {
+        let mut st = State::new();
+        let now = Instant::now();
+        st.shown = true;
+        st.waiting = Some(("Enviar mensagem".into(), 5, now));
+        assert_eq!(st.phase(now), Phase::Waiting);
+
+        st.on(Event::Status {
+            agent: "Skydiver for Windows".into(),
+            state: "stopped".into(),
+            text: String::new(),
+            id: 0,
+        });
+        assert!(st.waiting.is_none());
+        assert_eq!(st.phase(Instant::now()), Phase::Stopped);
     }
 }
