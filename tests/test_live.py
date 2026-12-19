@@ -14,6 +14,7 @@ from PIL import Image
 from freefall.config import Config
 from freefall.elements import ElementStore
 from freefall.live import Resolver, make_backend, match_ax
+from freefall.live import agent as live_agent
 from freefall.live.agent import MAX_BATCH_LINES, TOOLS, LiveAgent, act_failed, voiced
 from freefall.live.base import LiveEvent, Usage, resample_pcm16
 from freefall.live.fake import FakeLiveBackend
@@ -1658,6 +1659,27 @@ def test_a2_resolver_refusal_skips_chooser_and_grounder():
     r, found = asyncio.run(go())
     assert found is None and calls == [] and r.stats["refused"] == 1
     assert "Salvar como" in r.last_reason and "ask the user" in r.last_reason
+
+
+def test_tool_check_verifier_timeout_is_inconclusive_not_an_error(monkeypatch):
+    # A slow verifier used to surface as "TimeoutError: ..." (a failed action to
+    # the model); it is "inconclusive" like every other check that cannot judge.
+    monkeypatch.setattr(live_agent, "CHECK_TIMEOUT_S", 0.01)
+
+    async def run():
+        s, _ = local_session()
+        agent = _make_check_agent(s)
+        s.ring.push(_frame(0.5))
+
+        async def never(*_a, **_k):
+            await asyncio.sleep(10)
+
+        agent.decider.decide.side_effect = never
+        return await agent.tool_check("done?"), agent
+
+    result, agent = asyncio.run(run())
+    assert result == {"ok": False, "error": "inconclusive: the verifier did not answer in 0.01 s"}
+    assert "answer" not in result and agent.metrics.decisions == 0
 
 
 def _batch_agent():

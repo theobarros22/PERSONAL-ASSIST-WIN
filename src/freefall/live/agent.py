@@ -124,6 +124,7 @@ REF = re.compile(r'(?:(?<=^)|(?<=[\s(,]))@(?:"([^"]+)"|\'([^\']+)\'|(t\d+)\b)')
 # word right after it: `point "instruction"` is text and stays verbatim.
 REF_VERBS = POINTER | {"point"}
 RAW_TOLERANCE_PX = 16
+CHECK_TIMEOUT_S = 8.0  # how long check waits for the verifier's answer
 
 
 def _batch_too_long(lines) -> str | None:
@@ -704,8 +705,13 @@ class LiveAgent:
         elif frame is None:
             return {"ok": False, "error": "no screen frame"}
         q = Question(name="check", kind="predicate", instructions=question or "Is the task done?")
-        async with asyncio.timeout(8):
-            answers = await self.decider.decide([q], images=[frame])
+        try:
+            async with asyncio.timeout(CHECK_TIMEOUT_S):
+                answers = await self.decider.decide([q], images=[frame])
+        except TimeoutError:
+            # No answer is not a "no": the model must not take a slow verifier
+            # for a failed action and repeat it.
+            return {"ok": False, "error": f"inconclusive: the verifier did not answer in {CHECK_TIMEOUT_S:g} s"}
         self.metrics.decisions += 1
         if invalidated():
             return inconclusive
