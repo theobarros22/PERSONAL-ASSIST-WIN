@@ -58,6 +58,10 @@ _TASKY = re.compile(
 )
 _ARTICLE = re.compile(r"^(a|an|the|my|some|this|that|new)\b", re.I)
 _OPEN_NAME = re.compile(r"^[\w .'&+~/-]+$")
+# CLI/shell argument tokens after an app name ("-enc", "--headless", "/c", "cmd/c"):
+# keep hyphenated app names ("7-Zip", "Wi-Fi"), spaced dashes ("App - Beta"),
+# and paths starting at the first token ("~/Projects", "/tmp/example.org").
+_OPEN_SHELL_ARG = re.compile(r"(?:^cmd(?:\.exe)?/|^-|\s(?:--?[\w?]|/[\w?]))", re.I)
 _POLITE = re.compile(r"^(?:please\s+|hey\s+freefall[,\s]+|freefall[,\s]+|can you\s+|could you\s+)+", re.I)
 # For trailing words (also app, folder and key below), match only the last
 # separator and strip the rest. On a miss, \s+ retries at every space in a run.
@@ -105,7 +109,7 @@ _SHORTCUT_PHRASES_PT = {
     "back": r"volt(?:ar|e|a)(?:\s+(?:uma\s+)?p[aá]gina)?|p[aá]gina\s+anterior",
     "forward": r"avan[cç](?:ar|e|a)|avance|ir\s+para\s+frente",
     "reload": r"(?:recarreg(?:ar|ue|a)|atualiz(?:ar|e|a))(?:\s+(?:a|esta|essa)\s+p[aá]gina)?",
-    "new_tab": r"(?:abr(?:a|e|ir)\s+)?(?:uma\s+)?nova\s+aba",
+    "new_tab": r"(?:abr(?:a|e|ir)\s+)?(?:uma\s+)?nova\s+(?:aba|guia)",
     "undo": r"desfaz(?:er)?(?:\s+(?:isso|isto))?|desfa[cç]a(?:\s+(?:isso|isto))?",
 }
 for _name, _rx in _SHORTCUT_PHRASES_PT.items():
@@ -200,7 +204,7 @@ _PT_ARTICLE = re.compile(
     r"^(?:os?|as?|uma?|uns|umas|meus?|minhas?|est[ea]|ess[ea]|aquel[ea]|isto|isso|aquilo|el[ea]s?|nov[oa]|algu(?:m|ns|mas?))\b",
     re.I,
 )
-_PT_NOT_A_NAME = {"aba", "janela"}  # as "tab" and "window" in English
+_PT_NOT_A_NAME = {"aba", "guia", "janela"}  # as "tab" and "window" in English
 _PT_OPEN = re.compile(r"^(?:abr(?:a|e|ir))\s+(.+)$", re.I | re.S)
 # "abre"/"abra"/"abrir" are Spanish too. An object that starts with a word
 # Portuguese does not have ("abre una pestaña nueva", "abre la carpeta") is
@@ -253,10 +257,10 @@ _PT_FIXED = (
     ),
     (re.compile(r"^(?:pr[oó]xima|mais\s+uma)\s+(?:p[aá]gina|tela)$", re.I), lambda m: "another page"),
     (
-        re.compile(r"^(?:(?:ir|v[aá])\s+(?:para|pra)\s+(?:a\s+)?)?(?:pr[oó]xima\s+aba|aba\s+seguinte)$", re.I),
+        re.compile(r"^(?:(?:ir|v[aá])\s+(?:para|pra)\s+(?:a\s+)?)?(?:pr[oó]xima\s+(?:aba|guia)|(?:aba|guia)\s+seguinte)$", re.I),
         lambda m: "next tab",
     ),
-    (re.compile(r"^(?:(?:ir|v[aá])\s+(?:para|pra)\s+(?:a\s+)?)?aba\s+anterior$", re.I), lambda m: "previous tab"),
+    (re.compile(r"^(?:(?:ir|v[aá])\s+(?:para|pra)\s+(?:a\s+)?)?(?:aba|guia)\s+anterior$", re.I), lambda m: "previous tab"),
     (
         re.compile(
             r"^(?:(?:d[aê]r?|d[eê])\s+)?mais\s+zoom$|^(?:aument(?:ar|e|a)|ampli(?:ar|e|a))\s+(?:o\s+)?zoom$", re.I
@@ -468,6 +472,7 @@ def match(
             or len(name) > MAX_OPEN_CHARS
             or len(name.split()) > 4
             or not _OPEN_NAME.match(name)
+            or _OPEN_SHELL_ARG.search(name)
             or _ARTICLE.match(name)
             or _TASKY.search(name)
             or name.lower() in {"tab", "window", "it", "this", "that", "up", "a new tab", "new tab"}

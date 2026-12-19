@@ -93,6 +93,23 @@ ADOPT_NEVER = frozenset(
 )
 RETARGET_POLL_S = 0.05
 REFUSED_TURNS_LIMIT = 3
+# Errors after dispatch where the client may already have executed the command.
+UNKNOWN_OUTCOME_ERRORS = frozenset({"no acknowledgement", "timeout", "command_timeout"})
+
+
+def outcome_unknown(error: str | None) -> bool:
+    """True when a command error leaves post-dispatch execution uncertain."""
+    if not isinstance(error, str):
+        return False
+    return error.split(":")[0].strip().lower() in UNKNOWN_OUTCOME_ERRORS
+
+
+# Told after an app opened in Background mode (the client said `open: app`).
+BACKGROUND_OPENED = (
+    "{line} ran. In Background mode the app opens but stays behind the window in front, so the screenshot "
+    "may still show another app in front: that is expected. Keys and typing now go to it. Do not open it "
+    "again to bring it forward; carry on with the task, or write done if opening it was the task."
+)
 
 # Roles that keep keyboard focus once clicked or pressed (Return there
 # submits the field's form or does nothing; it presses no button).
@@ -373,11 +390,14 @@ class Brain:
         self._last_dispatch_client_t: float | None = None  # the client's own clock (ack `at`)
         self._last_posted_client_t: float | None = None  # same, for _last_mutating_cmd only
         self._last_mutating_cmd: Command | None = None
+        self._confirmed_mutating_cmd: Command | None = None
         self._changes_at_mutation: int | None = None  # the ring's change count before that command
         self._seq_at_mutation: int | None = None  # the ring's newest frame seq before that command
         self._watchers: list[asyncio.Task] = []  # app-response clocks, outlive their turn
         self._hold: asyncio.Event | None = None  # set = the next turn's commands may run
         self._turn_mutated = False
+        self._turn_confirmed_mutated = False
+        self._deadline: float | None = None
         self._model_failed = False  # the last turn ended because the model call failed
         self._turn_commands = 0  # command lines of the current turn handed to the dispatcher
         self._blip_sleep = asyncio.sleep  # the wait before planning a turn again after a model blip; tests replace it
@@ -1345,6 +1365,10 @@ class Brain:
                 self._last_mutating_cmd, self._changes_at_mutation = cmd, changes0
                 self._seq_at_mutation = seq0
                 self._last_posted_client_t = res.posted_client_t
+                if verdict.reason.endswith("(confirmed by user)"):
+                    self._turn_confirmed_mutated = True
+                    if cmd.verb not in ("type", "el_type") or any(c in cmd.args.get("text", "") for c in "\n\r"):
+                        self._confirmed_mutating_cmd = cmd
         status = "ok" if res.error is None else f"error: {res.error}"
         if self.cfg.dry_run and res.events:
             status = "ok, simulated"
@@ -1360,13 +1384,24 @@ class Brain:
                 self._opened = None
             else:
                 self._opened = res.opened_app or cmd.args["text"]
+            if self.cfg.background and res.opened_kind == "app":
+                # Background never brings an app forward, so the next
+                # screenshot still shows the old app in front. Without this a
+                # model opened the app again and again ("switch to safari"
+                # repeated for 23 s, public benchmark).
+                self.feedback.append(BACKGROUND_OPENED.format(line=cmd.as_written))
         if res.error:
             timing.extra["error"] = res.error
             self._not_run(cmd)
             if cmd.verb in draw.ALL_DRAW_VERBS:
                 self.draw_budget.release(cmd)  # not on screen: its kept slot is free
-            self.feedback.append(f"{cmd.as_written} failed: {res.error}")
-            self._stop_on_refused(cmd, f"{cmd.verb} failed: {res.error}")
+            if outcome_unknown(res.error):
+                timing.extra["outcome"] = "unknown"
+                self.feedback.append(f"{cmd.as_written} outcome unknown ({res.error}); do not repeat")
+                self._stop_on_refused(cmd, f"{cmd.verb} outcome unknown: {res.error}")
+            else:
+                self.feedback.append(f"{cmd.as_written} failed: {res.error}")
+                self._stop_on_refused(cmd, f"{cmd.verb} failed: {res.error}")
         self._finish_timing(timing)
 
     def _stop_on_refused(self, cmd: Command, why: str) -> None:
@@ -1974,7 +2009,13 @@ class Brain:
             moved = self._moved_since_mutation(self._last_posted_client_t)
             if changed is None and not moved and self._last_mutating_cmd is not None:
                 cmd = self._last_mutating_cmd
-                if cmd.verb == "press" and "return" in cmd.args.get("keys", []):
+                if self._confirmed_mutating_cmd is not None:
+                    no_change = True
+                    self.feedback.append(
+                        f"No visible screen change yet after confirmed {self._confirmed_mutating_cmd.as_written}. "
+                        "The action already ran; do not repeat it unless a fresh screenshot clearly shows it did not happen."
+                    )
+                elif cmd.verb == "press" and "return" in cmd.args.get("keys", []):
                     no_change = True
                     self.feedback.append(
                         f"No visible screen change after {cmd.as_written}. "
@@ -1988,7 +2029,25 @@ class Brain:
                         "Verify the target position or try a different control."
                     )
             self._last_mutating_cmd = None
+            self._confirmed_mutating_cmd = None
         return no_change
+
+    async def screen_moved(self) -> bool | None:
+        """After the last action line that ran: True when a changed frame
+        shows it (or one was counted since), False when newer frames came and
+        none changed, None when no newer frame came at all (cannot tell).
+        Waits at most app_response_timeout_s. Used where nothing else checks
+        the screen afterwards: an instant scroll (public benchmark, "scroll
+        down" reported done while the page stayed still)."""
+        if self._last_dispatch_t is None or self._seq_at_mutation is None:
+            return None
+        changed = await self.ring.wait_change_after(
+            self._last_dispatch_t, self.cfg.app_response_timeout_s, client_t=self._last_dispatch_client_t
+        )
+        if changed is not None or self._moved_since_mutation(self._last_posted_client_t):
+            return True
+        newest = self.ring.newest()
+        return False if newest is not None and newest.seq > self._seq_at_mutation else None
 
     def _moved_since_mutation(self, client_t: float | None) -> bool:
         """The ring counted a changed frame since the last click or Return.
@@ -2118,6 +2177,7 @@ class Brain:
     async def _run(self, task: str) -> RunResult:
         self.task = task
         start = self.clock.now()
+        self._deadline = start + self.cfg.max_seconds
         if self.tasks.active() is None:
             if self.note_task_id is None:
                 self.tasks.add(task, activate=True)
@@ -2148,7 +2208,17 @@ class Brain:
                     self.print(f"released held input: {' '.join(e.describe() for e in released)}")
                 self.print("interrupted: waiting for the user to be idle for 1.5 s")
                 while self.user_idle and self.user_idle() < 1.5 and not self.killswitch.stopped:
-                    await asyncio.sleep(0.1)
+                    remaining = self._deadline - self.clock.now()
+                    if remaining <= 0:
+                        break
+                    await asyncio.sleep(min(0.1, remaining))
+                if self.killswitch.stopped:
+                    result.status = "stopped"
+                    result.summary = self.killswitch.reason or "stopped"
+                    break
+                if self.clock.now() >= self._deadline:
+                    result.status = "timeout"
+                    break
                 self.interrupted.clear()
                 self.feedback.append("The user interrupted; re-check the screen before acting.")
             turn += 1
@@ -2166,6 +2236,8 @@ class Brain:
                 self._hold = asyncio.Event()
                 early = asyncio.create_task(self._early_done())
             self._turn_mutated = False
+            self._turn_confirmed_mutated = False
+            self._confirmed_mutating_cmd = None
             self._inspected = self._showed = self._refused_turn = False
             self._turn_strokes = self._stroke_points = 0
             self._stroke_capped = False
@@ -2270,7 +2342,19 @@ class Brain:
             if self._done_summary is not None:
                 summary = self._done_summary
                 acted = self._last_mutating_cmd is not None
+                confirmed_acted = self._turn_confirmed_mutated
                 if (self.cfg.verify_done or acted) and await self._settle():
+                    if confirmed_acted:
+                        self.print(
+                            "done unverified: confirmed action produced no visible screen change; stopping without retry"
+                        )
+                        self._log("done_check", ok=None, reason="no visible change after confirmed action")
+                        result.status, result.summary = "unverified", summary
+                        result.error = (
+                            "confirmed action already ran, but no visible screen change was observed; "
+                            "outcome is uncertain so the action was not repeated"
+                        )
+                        break
                     # The done turn's own action changed nothing on screen
                     # (public #624): that is not done, whatever the summary says.
                     self.print("done refused: the last action changed nothing on screen")
@@ -2300,6 +2384,19 @@ class Brain:
                     )
                     break
                 if p is not None and p < self.cfg.done_threshold:
+                    if confirmed_acted and not self.cfg.dry_run:
+                        self.print(
+                            f"done unverified: step_done p={p:.2f} < {self.cfg.done_threshold} after confirmed action; "
+                            "stopping without retry"
+                        )
+                        self._log("done_check", ok=False, reason="low step_done after confirmed action")
+                        result.status = "unverified"
+                        result.summary = summary
+                        result.error = (
+                            f"confirmed action already ran, but step_done p={p:.2f} < {self.cfg.done_threshold}; "
+                            "outcome is uncertain so the action was not repeated"
+                        )
+                        break
                     # Verification already waited for the screen. Count this
                     # attempt before a retry, including a skipped last turn.
                     if not self.cfg.dry_run and self._after_repeat(changes0, result):
@@ -2322,7 +2419,26 @@ class Brain:
                 result.status, result.summary = "done", summary
                 break
             # Let the screen react before the next observation.
-            await self._settle()
+            no_change = await self._settle()
+            if no_change and self._turn_confirmed_mutated and not self.cfg.dry_run:
+                p = (
+                    await self._early_done()
+                    if self.cfg.early_done_threshold is not None and self.decider is not None
+                    else None
+                )
+                if p is not None and p >= self.cfg.early_done_threshold:
+                    self._log("early_done", turn=turn, p=p)
+                    result.status, result.verified_p = "done", p
+                    result.summary = f"verified complete by step_done (p={p:.2f}) without another planner turn"
+                    break
+                self.print("stopping unverified: confirmed action produced no visible screen change")
+                self._log("done_check", ok=None, reason="no visible change after confirmed action")
+                result.status = "unverified"
+                result.error = (
+                    "confirmed action already ran, but no visible screen change was observed; "
+                    "outcome is uncertain so the action was not repeated"
+                )
+                break
             if self._after_repeat(changes0, result):
                 break
         result.turns = turn

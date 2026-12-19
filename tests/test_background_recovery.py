@@ -23,7 +23,7 @@ from freefall.providers.fake import FakeProvider
 from freefall.server.dispatch import CLIPBOARD_NOTICE, MAX_RECOVERIES, RECOVERY_HINTS, recoverable
 from freefall.server.session import HISTORY_END, HISTORY_START, HISTORY_TTL_S, history_hint
 from brain_host import as_brain_host
-from test_server import ack, client, send, until
+from test_server import ack, client, frame, send, until
 
 import base64
 from io import BytesIO
@@ -64,6 +64,7 @@ def test_no_target_app_in_background_is_feedback_and_the_planner_recovers(monkey
             first = (await until(ws, "computer.commands"))["cmds"][0]
             assert first["line"] == "press cmd+l" and first["mode"] == "background"
             await refuse(ws, first, "no_target_app")
+            await ws.send(frame(18))
             second = (await until(ws, "computer.commands"))["cmds"][0]
             assert second["line"] == 'open "Safari"'
             await ack(ws, second)
@@ -101,6 +102,7 @@ def test_background_focus_refusal_reaches_the_planner_with_its_reason(monkeypatc
             first = (await until(ws, "computer.commands"))["cmds"][0]
             assert first["line"] == "click 10 10"
             await refuse(ws, first, refusal)
+            await ws.send(frame(18))
             last = (await until(ws, "computer.commands"))["cmds"][0]
             assert last["line"] == 'done "typed"'
             await ack(ws, last)
@@ -132,10 +134,16 @@ def test_refusal_gets_a_retry_even_if_early_step_done_would_pass(monkeypatch, fi
     async def request(key, kind, timeout, *, cmds):
         line = cmds[0]["line"]
         lines.append(line)
-        return {"ok": False, "error": "open_not_found"} if line == 'open "Missing"' else {"ok": True}
+        if line == 'open "Missing"':
+            holder["session"].media(frame(18))
+            return {"ok": False, "error": "open_not_found"}
+        return {"ok": True}
+
+    holder = {}
 
     async def run():
         async with client("background", platform="macos") as (_, s):
+            holder["session"] = s
             s.cfg.provider = "openrouter:test/planner"
             s.cfg.app_response_timeout_s = 0.01
             monkeypatch.setattr(s, "request", request)
@@ -158,9 +166,10 @@ def test_refusals_in_a_row_are_capped(monkeypatch):
             s.cfg.provider = "openrouter:test/planner"
             s.cfg.max_turns = 10
             await send(ws, "input.text.append", text="open Safari and search for kites")
-            for _ in range(MAX_RECOVERIES + 1):
+            for i in range(MAX_RECOVERIES + 1):
                 c = (await until(ws, "computer.commands"))["cmds"][0]
                 await refuse(ws, c, "no_target_app")
+                await ws.send(frame(18 + i))
             await until(ws, "task.updated", state="stopped")
 
     asyncio.run(run())

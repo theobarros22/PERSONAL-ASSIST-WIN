@@ -3,6 +3,7 @@
 
 """Per-run bridge from the streaming planner to an acknowledging client."""
 
+import asyncio
 import base64
 import math
 import uuid
@@ -13,7 +14,7 @@ from PIL import Image
 from .. import draw
 from ..act.quartz import DryRunBackend
 from ..act.executor import Executor, ExecResult
-from ..brain.loop import STOPPED_BEFORE_SEND, Brain
+from ..brain.loop import STOPPED_BEFORE_SEND, Brain, outcome_unknown
 from ..clock import ActionTiming
 from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Command, element_text, parse_line
 from ..elements import _clean_text, element_name
@@ -25,30 +26,49 @@ from ..tasks.routines import Recording
 
 def _target_matches(session, cmd):
     """A recycled #N or table ID alone cannot identify the approved recipient."""
-    if cmd.args.get("pixel_approved") and "pixel_target" in cmd.args:
+    elements = getattr(session, "elements", None)
+    latest = elements.latest if elements is not None else None
+    if "pixel_target" in cmd.args:
         a = cmd.args
-        return Brain.hit_in(session.elements.latest, a["x"], a["y"]) == a["pixel_target"]
+        return Brain.hit_in(latest, a["x"], a["y"]) == a["pixel_target"]
+    if cmd.verb in ("click", "double") and "x" in cmd.args and latest is not None:
+        current = Brain.hit_in(latest, cmd.args["x"], cmd.args["y"])
+        if current is not None and SafetyGate.floor(cmd, targets=[current]):
+            return False
     if cmd.verb not in ELEMENT_REF_VERBS:
         return True
-    latest = session.elements.latest
     return latest is not None and latest.get(cmd.args["el"]) == cmd.args["element"]
+
+
+def _activates_focus(cmd):
+    """Keys that activate whichever element currently holds keyboard focus."""
+    return (cmd.verb in ("press", "hold") and presses_focus(cmd)) or (
+        cmd.verb == "type" and any(c in cmd.args["text"] for c in " \n\r")
+    )
 
 
 def _focus_moved_since_approval(cmd, now):
     """The user approved a key or typing line while one element had focus, and
-    another has it now. `now` is the client's current report, or None when it
-    gives none that counts; a client that never reports focus cannot be checked."""
+    another has it now, or focus moved onto a risky element before an
+    unapproved focus-activating key ran. `now` is the client's current report,
+    or None when it gives none that counts; a client that never reports focus
+    cannot be checked."""
     a = cmd.args
-    if not a.get("focus_approved"):
+    if a.get("focus_approved"):
+        if (seen := a.get("focus_seen")) is not None:
+            return now != seen
+        if now is None:
+            return False
+        # No report counted when the card was built (an earlier line had just moved
+        # focus): refuse only a risky element the card did not name.
+        shown = a.get("focus_target")
+        if shown is not None and element_name(shown) == element_name(now):
+            return False
+        return bool(SafetyGate.floor(cmd, targets=[now]))
+    if now is None or not _activates_focus(cmd):
         return False
-    if (seen := a.get("focus_seen")) is not None:
-        return now != seen
-    if now is None:
-        return False
-    # No report counted when the card was built (an earlier line had just moved
-    # focus): refuse only a risky element the card did not name.
-    shown = a.get("focus_target")
-    if shown is not None and element_name(shown) == element_name(now):
+    seen = a.get("focus_seen")
+    if seen is not None and now == seen:
         return False
     return bool(SafetyGate.floor(cmd, targets=[now]))
 
@@ -399,6 +419,8 @@ class WireSink(Executor):
         )
         result = ExecResult(cmd, posted_t=s.clock.now(), posted_client_t=client_t)
         observed = reply.get("observed")
+        if cmd.verb == "open" and isinstance(observed, dict) and observed.get("open") in OPEN_KINDS:
+            result.opened_kind = observed["open"]
         if cmd.verb == "open" and s.mode == "drive" and isinstance(observed, dict):
             display = observed.get("opened_app")
             if isinstance(display, str) and display.isprintable() and len(display) <= 256:
@@ -410,6 +432,9 @@ class WireSink(Executor):
 # them, so another turn is safe. A safety denial, a failed post or anything
 # unknown still stops the task, and so does every refusal in Drive mode, where
 # the real pointer and keyboard are in play.
+# What a client's `observed.open` may say an `open` opened (docs/PROTOCOL.md).
+OPEN_KINDS = frozenset({"app", "folder", "url", "draft"})
+
 RECOVERY_HINTS = {
     "no_target_app": 'no app is receiving input yet. Write open "App name" for the app you need, or click '
     "inside one of its windows first; system-wide shortcuts such as Spotlight do not work here.",
@@ -424,6 +449,23 @@ RECOVERY_HINTS = {
     "and ask the user to switch to Drive mode.",
 }
 MAX_RECOVERIES = 2  # refusals in a row before the task stops
+STALE_FRAME_TIMEOUT_S = 5
+
+
+def _fresh_observation(candidate, prev) -> bool:
+    """True for a genuinely new (not reused) frame captured after `prev`."""
+    if candidate.seq <= prev.seq or candidate.meta.get("reused"):
+        return False
+    old_cap = prev.meta.get("captured")
+    new_cap = candidate.meta.get("captured")
+    if (
+        isinstance(old_cap, (int, float))
+        and not isinstance(old_cap, bool)
+        and isinstance(new_cap, (int, float))
+        and not isinstance(new_cap, bool)
+    ):
+        return new_cap > old_cap
+    return True
 
 # Ported from Freefall 0.3.0. Windows Drive types one character per SendInput call with a 15 ms pause
 # (keys.rs TYPE_GAP_MS, public #939, #1129): 1,000 characters take about 15 s,
@@ -539,6 +581,61 @@ class SessionBrain(Brain):
             el["dialog"] = context
         return el
 
+    async def _wait_fresh_frame(self, frame) -> bool:
+        """Wait (bounded by STALE_FRAME_TIMEOUT_S and run deadline) for a
+        genuinely fresh, non-reused frame after `frame`, aborting promptly if
+        a stop arrives before or during the wait."""
+        s = self.executor.s
+        wait_s = STALE_FRAME_TIMEOUT_S
+        deadline = getattr(self, "_deadline", None)
+        if deadline is not None:
+            wait_s = min(wait_s, max(0.0, deadline - self.clock.now()))
+        if self.killswitch.stopped or getattr(s, "stopping", False):
+            if not self.killswitch.stopped:
+                self.killswitch.trigger("stopped")
+            return False
+        if wait_s <= 0:
+            self.killswitch.trigger("no fresh frame")
+            return False
+        end = self.clock.now() + wait_s
+        waiter = asyncio.create_task(s.ring.wait_for(lambda f: _fresh_observation(f, frame), wait_s))
+        try:
+            while not waiter.done():
+                if self.killswitch.stopped or getattr(s, "stopping", False):
+                    waiter.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await waiter
+                    if not self.killswitch.stopped:
+                        self.killswitch.trigger("stopped")
+                    return False
+                remaining = end - self.clock.now()
+                if remaining <= 0:
+                    break
+                done, _ = await asyncio.wait({waiter}, timeout=min(0.02, remaining))
+                if done:
+                    break
+            if not waiter.done():
+                waiter.cancel()
+                with suppress(asyncio.CancelledError):
+                    await waiter
+                self.killswitch.trigger("no fresh frame")
+                return False
+            fresh = waiter.result()
+        except BaseException:
+            if not waiter.done():
+                waiter.cancel()
+                with suppress(asyncio.CancelledError):
+                    await waiter
+            raise
+        if self.killswitch.stopped or getattr(s, "stopping", False):
+            if not self.killswitch.stopped:
+                self.killswitch.trigger("stopped")
+            return False
+        if fresh is None:
+            self.killswitch.trigger("no fresh frame")
+            return False
+        return True
+
     async def _dispatch(self, cmd, timing, frame, assessment=None, plan=None):
         if cmd.verb == "point" or self.refuses(cmd):
             # Not sent to the client: the pointer lane returns lines, and each
@@ -598,14 +695,19 @@ class SessionBrain(Brain):
             # A previous click may have succeeded. Its screen cannot verify the refused step.
             self._refused_turn = True
             self.interrupt("command rejected")
-            if error == "stale_target":
-                if not await s.ring.wait_for(lambda f: f.seq > frame.seq, 5):
-                    self.killswitch.trigger("no fresh frame")
-            elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
-                # The client refused the line and posted nothing: tell the
-                # planner why and let it try another way on the next turn.
+            if outcome_unknown(error):
+                timing.extra["outcome"] = "unknown"
+                self.killswitch.trigger("command outcome unknown after dispatch timeout")
+            elif error == "stale_target" and self._recoveries < MAX_RECOVERIES:
                 self._recoveries += 1
-                self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
+                await self._wait_fresh_frame(frame)
+            elif (hint := recoverable(error, s.mode)) and self._recoveries < MAX_RECOVERIES:
+                # The client refused the line and posted nothing: require a
+                # fresh observation, then tell the planner why and let it try
+                # another way on the next turn.
+                self._recoveries += 1
+                if await self._wait_fresh_frame(frame):
+                    self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:
                 self.killswitch.trigger("command failed or denied")
         elif cmd.verb == "note":
