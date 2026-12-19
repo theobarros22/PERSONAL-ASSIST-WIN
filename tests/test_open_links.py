@@ -103,7 +103,7 @@ def test_wire_opens_without_planner_and_refuses_unknown_scheme():
 
 
 # W1: a drive letter is a local path for the client, not a URL scheme.
-DRIVE_PATHS = [r"C:\Users\a\doc.pdf", "C:/x/y.txt", "D:relative", r"e:\Projetos", "C:"]
+DRIVE_PATHS = [r"C:\Docs\doc.pdf", "C:/x/y.txt", "D:relative", r"e:\Projetos", "C:"]
 
 
 @pytest.mark.parametrize("path", DRIVE_PATHS)
@@ -115,7 +115,7 @@ def test_drive_path_is_a_local_name_and_still_gated(path):
     assert SafetyGate(platform="macos").needs_risk_check(cmd)
 
 
-@pytest.mark.parametrize("path", [r"C:\Users\a\doc.pdf", "C:/x/y.txt", "D:relative"])
+@pytest.mark.parametrize("path", [r"C:\Docs\doc.pdf", "C:/x/y.txt", "D:relative"])
 def test_instant_open_leaves_a_drive_path_to_the_planner(path):
     # Before W1 the instant path took "C:" for a scheme and refused the request.
     # A path is not an app name: no instant command, the planner writes the gated line.

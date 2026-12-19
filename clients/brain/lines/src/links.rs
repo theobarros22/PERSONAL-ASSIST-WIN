@@ -34,7 +34,7 @@ pub fn link_error(name: &str) -> Option<&'static str> {
 }
 
 /// `^[a-zA-Z][a-zA-Z0-9+.-]+:`: the index of the colon. Two or more
-/// characters: a single letter and a colon is a Windows drive (`C:\Users`,
+/// characters: a single letter and a colon is a Windows drive (`C:\Docs`,
 /// `C:/x`, `D:file`), a local path for the client, never a URL scheme.
 fn scheme_end(name: &str) -> Option<usize> {
     let b = name.as_bytes();
@@ -311,7 +311,7 @@ mod tests {
             "mailto:a@example.org",
             "mailto:a@example.org?subject=Hi%20there&body=x",
             "https://example.org/%C3%A9",
-            "C:\\Users\\a\\doc.pdf",
+            "C:\\Docs\\doc.pdf",
             "C:/x/y.txt",
             "D:relative",
             "C:",
