@@ -226,7 +226,17 @@ _PT_KEYS = (
     (re.compile(r"\bespa[cç]o\b", re.I), "space"),
 )
 _PT_DOWN_UP = re.compile(r"^(?:(desc(?:e|a|er)|des[cç]a)|(sobe|suba|subir))\b", re.I)
-_PT_PAGES = r"(meia|uma|duas|tr[eê]s|quatro|cinco|\d{1,2})\s+p[aá]ginas?"
+# "tela" (screen) is a page too, and "inteira(s)" is "full". "um" and "dois"
+# are not grammatical with "página" but are how speech-to-text often hears it.
+_PT_PAGES = r"(meia|uma|um|duas|dois|tr[eê]s|quatro|cinco|\d{1,2})\s+(?:p[aá]gina|tela)s?(?:\s+inteiras?)?"
+# "rolar 3 páginas para baixo", "meia página pra cima": the count before the
+# direction is read as "rolar para baixo 3 páginas".
+_PT_PAGES_FIRST = re.compile(
+    r"^(?:(?:rol(?:e|a|ar)|desliz(?:e|a|ar))\s+)?(?P<pages>"
+    + _PT_PAGES
+    + r")\s+(?P<dir>(?:para|pra)\s+(?:baixo|cima))$",
+    re.I,
+)
 _PT_SCROLL = re.compile(
     r"^(?:rol(?:e|a|ar)|desliz(?:e|a|ar))(?:\s+a\s+(?:tela|p[aá]gina))?\s+(?:para|pra)\s+(baixo|cima)"
     r"(?:\s+(\d{1,3})(?:\s+(?:vezes|passos|linhas))?"
@@ -237,7 +247,9 @@ _PT_SCROLL = re.compile(
 _PT_NUM = {
     "meia": "half",
     "uma": "one",
+    "um": "one",
     "duas": "two",
+    "dois": "two",
     "três": "three",
     "tres": "three",
     "quatro": "four",
@@ -252,10 +264,13 @@ _PT_AMOUNT = {
 }
 _PT_FIXED = (
     (
-        re.compile(r"^p[aá]gina\s+(?:para|pra)\s+(baixo|cima)$", re.I),
+        re.compile(r"^(?:p[aá]gina|tela)\s+(?:para|pra)\s+(baixo|cima)$", re.I),
         lambda m: "page " + ("down" if m[1].lower() == "baixo" else "up"),
     ),
-    (re.compile(r"^(?:pr[oó]xima|mais\s+uma)\s+(?:p[aá]gina|tela)$", re.I), lambda m: "another page"),
+    (
+        re.compile(r"^(?:pr[oó]xima|mais\s+uma|outra)\s+(?:p[aá]gina|tela)(?:\s+inteira)?$", re.I),
+        lambda m: "another page",
+    ),
     (
         re.compile(r"^(?:(?:ir|v[aá])\s+(?:para|pra)\s+(?:a\s+)?)?(?:pr[oó]xima\s+(?:aba|guia)|(?:aba|guia)\s+seguinte)$", re.I),
         lambda m: "next tab",
@@ -348,6 +363,7 @@ def _from_portuguese(request: str):
             return _NOT_INSTANT
         return "open " + name
     low = _PT_DOWN_UP.sub(lambda m: "rolar para " + ("baixo" if m[1] else "cima"), low, count=1)
+    low = _PT_PAGES_FIRST.sub(lambda m: f"rolar {m['dir']} {m['pages']}", low, count=1)
     if m := _PT_SCROLL.match(low):
         direction = "down" if m[1] == "baixo" else "up"
         if m[2]:
