@@ -14,7 +14,7 @@ from PIL import Image
 from freefall.config import Config
 from freefall.elements import ElementStore
 from freefall.live import Resolver, make_backend, match_ax
-from freefall.live.agent import LiveAgent, act_failed, voiced
+from freefall.live.agent import MAX_BATCH_LINES, TOOLS, LiveAgent, act_failed, voiced
 from freefall.live.base import LiveEvent, Usage, resample_pcm16
 from freefall.live.fake import FakeLiveBackend
 from freefall.live.gemini import GeminiLiveBackend, usage_from
@@ -1658,3 +1658,52 @@ def test_a2_resolver_refusal_skips_chooser_and_grounder():
     r, found = asyncio.run(go())
     assert found is None and calls == [] and r.stats["refused"] == 1
     assert "Salvar como" in r.last_reason and "ask the user" in r.last_reason
+
+
+def _batch_agent():
+    s, _ = local_session()
+    agent = LiveAgent.__new__(LiveAgent)
+    agent.s = s
+    agent.refs = {}
+    agent.act_lock = asyncio.Lock()
+    agent.last_act_t = None
+    sent: list[list[str]] = []
+
+    async def live_act(lines):
+        sent.append(list(lines))
+        return [f"{line} (ok)" for line in lines]
+
+    s.live_act = live_act
+    return agent, sent
+
+
+def test_act_runs_a_full_batch_of_twelve_lines():
+    agent, sent = _batch_agent()
+    out = asyncio.run(agent.tool_act(["press tab"] * MAX_BATCH_LINES))
+    assert out["ok"] and len(out["done"]) == MAX_BATCH_LINES
+    assert len(sent) == MAX_BATCH_LINES
+
+
+@pytest.mark.parametrize("given", ["list", "text"])
+def test_act_refuses_a_batch_of_thirteen_before_the_first_line(given):
+    # A1: cutting the batch to 12 in silence ran 12 lines and reported success.
+    agent, sent = _batch_agent()
+    lines = ["press tab"] * (MAX_BATCH_LINES + 1)
+    out = asyncio.run(agent.tool_act(lines if given == "list" else "\n".join(lines)))
+    assert not out["ok"] and out["done"] == []
+    assert "too many lines: 13" in out["error"] and "nothing ran" in out["error"]
+    assert sent == []
+
+
+def test_draw_refuses_a_batch_of_thirteen_before_drawing():
+    agent, sent = _batch_agent()
+    out = asyncio.run(agent.tool_draw(["clear"] * (MAX_BATCH_LINES + 1)))
+    assert not out["ok"] and "too many lines: 13" in out["error"]
+    assert sent == []
+
+
+def test_act_and_draw_tell_the_model_the_batch_limit():
+    specs = {t.name: t for t in TOOLS}
+    for name in ("act", "draw"):
+        lines = specs[name].parameters["properties"]["lines"]
+        assert f"at most {MAX_BATCH_LINES}" in lines["description"], name

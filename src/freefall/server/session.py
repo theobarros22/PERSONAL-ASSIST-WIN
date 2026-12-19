@@ -164,6 +164,34 @@ def log(line: str) -> None:
     print(line, file=sys.stderr, flush=True)
 
 
+def slow_local_hint(cfg, platform) -> str:
+    """What helps when a model on this computer timed out (public #1225): it is
+    usually slow on a large screenshot. "" for a hosted model."""
+    from ..safety.egress import is_local
+
+    try:
+        local = is_local("provider", cfg.provider, cfg)
+    except Exception:
+        local = False
+    if not local:
+        return ""
+    if platform == "linux":
+        return (
+            " The model on this computer is too slow for this screenshot size: start the Linux client "
+            "with --max-width 1280 to send smaller screenshots, or pick a smaller model."
+        )
+    return " The model on this computer is too slow: pick a smaller model."
+
+
+def with_hint(message: str, hint: str, limit: int = 300) -> str:
+    """`message` with `hint` at its end, the whole at most `limit` characters."""
+    return message[: limit - len(hint)] + hint if hint else message[:limit]
+
+
+def timed_out(text: str) -> bool:
+    return "Timeout" in text or "timed out" in text or "time limit" in text
+
+
 def failure_message(result) -> str:
     """What the user sees when a planned task ends without `done`: the
     status in plain words, plus the error when there is one (keys scrubbed,
@@ -1081,12 +1109,14 @@ class Session:
                     candidate = b.recording.candidate(result.status)
             else:
                 message = failure_message(result)
+                if result.status == "timeout" or timed_out(result.error or ""):
+                    message = with_hint(message, slow_local_hint(self.cfg, self.platform))
                 self.tasks.note(failure_note(result, message), t.id)
                 self.stopped.add(t.id)
                 log(f"task {t.id} {result.status}: {message}")
                 await self.emit("error", code=result.status, message=message)
         except TimeoutError:
-            message = "Task exceeded its time limit"
+            message = with_hint("Task exceeded its time limit", slow_local_hint(self.cfg, self.platform))
             self.stopped.add(t.id)
             self.tasks.note(message, t.id)
             log(f"task {t.id} timeout: {message}")
@@ -1110,6 +1140,8 @@ class Session:
     async def task_crashed(self, t, exc: Exception) -> None:
         """An unexpected exception ended the task: name it instead of a bare "Task failed"."""
         message = f"Task failed: {error_text(exc)}"[:300]
+        if timed_out(type(exc).__name__):  # httpx ReadTimeout, ConnectTimeout... (public #1225)
+            message = with_hint(message, slow_local_hint(self.cfg, getattr(self, "platform", None)))
         self.stopped.add(t.id)
         self.tasks.note(message, t.id)
         log(f"task {t.id} failed: {message}")
