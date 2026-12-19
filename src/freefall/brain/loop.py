@@ -45,7 +45,7 @@ from ..commands import (
 from ..decide import base as dq
 from ..decide.base import Decider
 from ..open_links import SCHEME
-from ..providers.base import Message, Provider
+from ..providers.base import Message, Provider, ProviderError, blip_delay, next_step, unreadable_reply
 from ..redact import error_text
 from ..safety.gate import AX_FOCUS_FAILED, FOCUS_KEYS, MODIFIER_KEYS, SafetyGate, Verdict, leaves_field_at
 from ..safety.acting import acting
@@ -399,6 +399,8 @@ class Brain:
         self._turn_confirmed_mutated = False
         self._deadline: float | None = None
         self._model_failed = False  # the last turn ended because the model call failed
+        self._turn_commands = 0  # command lines of the current turn handed to the dispatcher
+        self._blip_sleep = asyncio.sleep  # the wait before planning a turn again after a model blip; tests replace it
         self.last_point = None  # PointResult of the last `point` line
         self._inspected = False  # guide: this turn asked to inspect, so another turn follows
         self._showed = False  # guide: this turn had a line that was not refused
@@ -1691,6 +1693,7 @@ class Brain:
         # Freefall 0.3.0.
         rejected = False
         skipped: list[str] = []
+        cut = ""
 
         def handle(parsed: list, now: float, ls: float | None) -> None:
             nonlocal n_cmds, done_queued, rejected
@@ -1714,6 +1717,7 @@ class Brain:
                     rejected = True
                     continue
                 n_cmds += 1
+                self._turn_commands = n_cmds  # a line went to the dispatcher: this turn is never planned again
                 t = ActionTiming(
                     turn=turn,
                     index=n_cmds,
@@ -1769,6 +1773,22 @@ class Brain:
                     self.print(f"reply incomplete: {guard.missing} chunk(s) arrived after a gap that never filled")
                     self._log("stream_gap", turn=turn, waiting=guard.missing)
                     self.feedback.append("Part of your reply was lost in transit; the lines after it did not run.")
+                elif not guard.text.strip() and not self._stopping():
+                    # A stream of role or usage events can end normally. Sending
+                    # the screen again with command feedback would waste a turn.
+                    raise ProviderError("the planner returned no text")
+                elif getattr(getattr(self.provider, "timing", None), "truncated", False) and parser.buffer.strip():
+                    # The reply stopped at the token limit in the middle of a
+                    # line: `click 640 300` cut to `click 640 3` is a valid
+                    # command the model never meant. The finished lines ran.
+                    cut = parser.buffer.strip()
+                    parser.buffer = ""
+                    self.print(f"reply cut at the token limit: {cut[:80]!r} did not run")
+                    self._log("reply_cut", turn=turn, raw=cut)
+                    self.feedback.append(
+                        f"Your reply was cut off at the token limit, so its last line {cut[:80]!r} did not run. "
+                        "Resend that command, and keep replies shorter."
+                    )
                 else:
                     handle(parser.flush(), self.clock.now(), line_start)
             queue.put_nowait(None)
@@ -1820,7 +1840,7 @@ class Brain:
                 f"The {len(skipped)} line(s) after the rejected line did not run: {shown}. "
                 "Look at the new screenshot and plan from there."
             )
-        if n_cmds == 0 and not skipped:
+        if n_cmds == 0 and not cut and not skipped:
             self.feedback.append("Your last reply had no valid command lines. Reply with commands only.")
             if parser.prose:
                 self.print(f"model prose (ignored): {parser.prose[-1][:160]!r}")
@@ -2171,6 +2191,8 @@ class Brain:
         await self.ground_target(utterance, self.ring.newest() or first)
         result = RunResult("max_turns")
         turn = 0
+        reread = False  # this turn was already planned again after an unreadable reply (#1060)
+        blip_retried = False  # this turn was already planned again after a model blip
         while turn < self.cfg.max_turns:
             if self.killswitch.stopped:
                 result.status = "stopped"
@@ -2223,6 +2245,10 @@ class Brain:
             self._turn_actions, self._repeat_blocked = [], []
             changes0 = getattr(self.ring, "changes", None)
             self._model_failed = False
+            self._turn_commands = 0
+            # _turn hands these to the model and clears them; a turn planned
+            # again after a model blip gets them back.
+            feedback_before, images_before = list(self.feedback), list(self.extra_images)
             turn_task = asyncio.create_task(self._turn(turn))
             if early is not None:
                 try:
@@ -2245,10 +2271,55 @@ class Brain:
             try:
                 n, stopped = await turn_task
             except Exception as exc:
+                unreadable = self._model_failed and unreadable_reply(exc)
+                if unreadable and not reread and self._turn_commands == 0 and not self.killswitch.stopped:
+                    # Public #1060: the model server could not read the
+                    # reply (Ollama's Qwen tool-call parser) and nothing of
+                    # this turn ran, so planning it once more is safe. Once
+                    # per turn; a second failure ends the run below.
+                    reread = True
+                    self.print(f"model reply unreadable ({error_text(exc, limit=200)}); planning this turn once more")
+                    self._log("turn_retry", turn=turn, error=error_text(exc, limit=500))
+                    self.feedback.append(
+                        "Your last reply could not be read by the model server. Answer in plain command "
+                        "lines only, one per line, with no XML or tool-call markup."
+                    )
+                    turn -= 1  # the same turn again
+                    continue
+                wait = blip_delay(exc) if self._model_failed else None
+                if wait is not None and not blip_retried and self._turn_commands == 0 and not self.killswitch.stopped:
+                    # A model blip (busy, a 5xx, a timeout, a dropped stream)
+                    # before any line of this turn went to the dispatcher:
+                    # nothing ran, so planning the turn once more is safe.
+                    # Once per turn; a second failure ends the run below.
+                    blip_retried = True
+                    self.print(
+                        f"model call failed ({error_text(exc, limit=200)}); trying this turn once more in {wait:g} s"
+                    )
+                    self._log("turn_retry", turn=turn, error=error_text(exc, limit=500), wait_s=wait)
+                    await self._blip_sleep(wait)
+                    if self.killswitch.stopped:
+                        result.status, result.summary = "stopped", self.killswitch.reason or "stopped"
+                        break
+                    # The failed call took the previous turn's feedback and
+                    # extra pictures with it: the same turn gets them again.
+                    self.feedback = feedback_before + [f for f in self.feedback if f not in feedback_before]
+                    self.extra_images = images_before + self.extra_images
+                    turn -= 1  # the same turn again
+                    continue
                 result.status, result.error = "error", error_text(exc)
+                if self._model_failed and (step := next_step(exc)):
+                    tried = " after one retry" if blip_retried else ""
+                    result.error = f"{step} (the model call failed{tried}: {error_text(exc, limit=200)})"
+                if unreadable and reread:
+                    result.error = (
+                        "the model server could not read the model's reply twice in a row, so the task "
+                        f"stopped ({error_text(exc, limit=200)}). Try again, or pick another model."
+                    )
                 if self._model_failed:
                     result.failed_model = str(getattr(self.provider, "name", "") or "the model")[:80]
                 break
+            reread = blip_retried = False
             result.commands += n
             if self.killswitch.stopped:  # also when a line stopped it after the stream ended
                 result.status, result.summary = "stopped", self.killswitch.reason or "stopped"

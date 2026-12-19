@@ -53,6 +53,10 @@ Tools:
 
 If a tool fails, fix it or tell the user in a few words. If the user corrects you, follow the correction. Spelled letters ("J E V") mean that exact word."""
 
+# act and draw run at most this many lines per call. A longer batch is refused
+# whole, before the first line runs, never cut short in silence.
+MAX_BATCH_LINES = 12
+
 TOOLS = [
     ToolSpec(
         "act",
@@ -60,7 +64,11 @@ TOOLS = [
         {
             "type": "object",
             "properties": {
-                "lines": {"type": "array", "items": {"type": "string"}, "description": "One command per item."}
+                "lines": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": f"One command per item, at most {MAX_BATCH_LINES}.",
+                }
             },
             "required": ["lines"],
         },
@@ -86,7 +94,11 @@ TOOLS = [
         {
             "type": "object",
             "properties": {
-                "lines": {"type": "array", "items": {"type": "string"}, "description": "One draw line per item."}
+                "lines": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": f"One draw line per item, at most {MAX_BATCH_LINES}.",
+                }
             },
             "required": ["lines"],
         },
@@ -113,6 +125,15 @@ REF = re.compile(r'(?:(?<=^)|(?<=[\s(,]))@(?:"([^"]+)"|\'([^\']+)\'|(t\d+)\b)')
 REF_VERBS = POINTER | {"point"}
 RAW_TOLERANCE_PX = 16
 CHECK_TIMEOUT_S = 8.0  # how long check waits for the verifier's answer
+
+
+def _batch_too_long(lines) -> str | None:
+    if len(lines) > MAX_BATCH_LINES:
+        return (
+            f"too many lines: {len(lines)} (at most {MAX_BATCH_LINES} per call); "
+            "nothing ran, send the batch again in smaller parts"
+        )
+    return None
 
 
 @dataclass
@@ -573,6 +594,8 @@ class LiveAgent:
             lines = [l for l in lines.splitlines() if l.strip()]
         if not lines:
             return {"ok": False, "error": "no lines"}
+        if too_long := _batch_too_long(lines):
+            return {"ok": False, "done": [], "error": too_long}
         done: list[str] = []
         async with self.act_lock:
             # One turn for the whole batch: a typed request, an instant
@@ -585,7 +608,7 @@ class LiveAgent:
                         "done": done,
                         "error": "busy: another action is running (task stop to cancel it)",
                     }
-                for line in lines[:12]:
+                for line in lines:
                     resolved, err = await self._resolve_line(line.strip())
                     if err:
                         return {"ok": False, "done": done, "error": err}
@@ -607,9 +630,11 @@ class LiveAgent:
             lines = [l for l in lines.splitlines() if l.strip()]
         if not lines:
             return {"ok": False, "error": "no lines"}
+        if too_long := _batch_too_long(lines):
+            return {"ok": False, "error": too_long}
         frame = self.s.ring.newest()
         ready: list[str] = []
-        for line in lines[:12]:
+        for line in lines:
             line = line.strip()
             while m := REF.search(line):
                 desc = m.group(1) or m.group(2)
