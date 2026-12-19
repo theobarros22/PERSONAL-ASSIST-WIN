@@ -56,7 +56,7 @@ In the repeat run with the files on this branch, the median went from 52,1542 to
 
 ### Proposed implementation queue
 
-Each row is an independent PR or a short series. V1 is complete within the limits above. Do not mix tray client or L1 reader changes with these trials.
+Each row is an independent PR or a short series. V1 is complete within the limits above. A1 is complete: `act` and `draw` refuse a batch over 12 lines as a whole, with zero dispatches and an explicit error. Do not mix tray client or L1 reader changes with these trials.
 
 | Order | Change | Test that decides delivery |
 | --- | --- | --- |
