@@ -294,7 +294,7 @@ def test_focus_recheck_after_approval(args, now, moved):
 def card(line, reason="risk 1.0", held=(), **args):
     """The text WireGate.ask sends for `line`."""
     gate, request = object.__new__(WireGate), AsyncMock(return_value=False)
-    gate.s = SimpleNamespace(label=AsyncMock(), request=request, cmd_id="c_000000000001")
+    gate.s = SimpleNamespace(label=AsyncMock(), request=request, cmd_id="c_000000000001", mode="drive", target_app=None, state={})
     gate.held = set(held)
     cmd = parse_line(line)
     cmd.args.update(args)
