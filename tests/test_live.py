@@ -1707,3 +1707,46 @@ def test_act_and_draw_tell_the_model_the_batch_limit():
     for name in ("act", "draw"):
         lines = specs[name].parameters["properties"]["lines"]
         assert f"at most {MAX_BATCH_LINES}" in lines["description"], name
+
+
+def _column(head_id="System.Size", cell_role="field", cell_id="System.Size", dx=0, dy=34):
+    head = dict(n=1, role="button", title="Tamanho", id=head_id, x=837, y=136, w=80, h=25)
+    cells = [
+        dict(n=2 + i, role=cell_role, title="Tamanho", id=cell_id, x=837 + dx, y=136 + dy + 28 * i, w=80, h=19)
+        for i in range(3)
+    ]
+    return [head, *cells]
+
+
+def test_exact_column_header_wins_over_its_own_cells():
+    from freefall.live.resolve import resolve_ax
+
+    m = resolve_ax("Tamanho", _column())
+    assert m.element is not None and m.element["n"] == 1 and m.refusal is None
+    assert resolve_ax("Tamanho", _column(cell_role="cell")).element["n"] == 1
+
+
+@pytest.mark.parametrize(
+    "cells",
+    [
+        dict(cell_id="Other"),  # cells of another column
+        dict(head_id=""),  # no automation id to tie them together
+        dict(cell_role="button"),  # two buttons: a real tie
+        dict(dx=300),  # cells outside the header's span
+        dict(dy=-200),  # "cells" above the header
+    ],
+)
+def test_other_ties_with_a_button_are_still_refused(cells):
+    from freefall.live.resolve import resolve_ax
+
+    m = resolve_ax("Tamanho", _column(**cells))
+    assert m.element is None and m.refusal == "tie"
+
+
+def test_column_header_needs_two_cells_and_skips_disabled_header():
+    from freefall.live.resolve import resolve_ax
+
+    els = _column()
+    assert resolve_ax("Tamanho", els[:2]).refusal == "tie"  # one cell is not a column
+    els[0]["enabled"] = False
+    assert resolve_ax("Tamanho", els).refusal == "tie"  # cells left: still a tie
