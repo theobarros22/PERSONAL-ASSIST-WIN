@@ -294,16 +294,50 @@ class LiveAgent:
         self.agent_text = ""
         self.user_text = ""
         self.closed = False
+        self._failing: asyncio.Task | None = None
 
     # ---------------------------------------------------------------- lifecycle
     async def start(self) -> None:
         await self.backend.connect(LIVE_PROMPT, TOOLS)
         self.metrics.started_t = self.s.clock.now()
         self.loops = [
-            asyncio.create_task(self._events()),
-            asyncio.create_task(self._frames()),
-            asyncio.create_task(self._audio()),
+            asyncio.create_task(self._events(), name="live-events"),
+            asyncio.create_task(self._frames(), name="live-frames"),
+            asyncio.create_task(self._audio(), name="live-audio"),
         ]
+        for t in self.loops:
+            t.add_done_callback(self._pump_ended)
+
+    def _pump_ended(self, task: asyncio.Task) -> None:
+        """A pump that stops on its own leaves Live half alive: still "on" for
+        the client, but deaf (audio), blind (frames) or unable to act
+        (events). End the whole session once, with the reason, instead."""
+        if self.closed or task.cancelled():
+            return
+        exc = task.exception()
+        name = task.get_name().removeprefix("live-")
+        if exc is None and name == "audio":
+            return  # the queue's None sentinel: a requested stop
+        # A "closed" event already stopped Live (self.closed is set by now);
+        # an event stream that just ends without one is a failure too.
+        reason = f"{name}: {type(exc).__name__}: {exc}" if exc else f"{name}: stopped"
+        self.metrics.errors.append(f"live pump failed: {reason}"[:200])
+        if self._failing is None:
+            self._failing = asyncio.get_running_loop().create_task(self._stop_after_failure(reason))
+
+    async def _wait_failing(self) -> None:
+        """Test hook: wait until a pump failure has finished stopping Live."""
+        while self._failing is None:
+            await asyncio.sleep(0.01)
+        await self._failing
+
+    async def _stop_after_failure(self, reason: str) -> None:
+        error = f"live stopped: {reason}"[:300]
+        self.s.last_error = error
+        if self.s.live is self:
+            await self.s.live_stop(disconnected=True, error=error)
+        else:  # already replaced: end only this agent
+            await self.close()
 
     async def close(self) -> None:
         self.closed = True

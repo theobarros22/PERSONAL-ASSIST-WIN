@@ -56,7 +56,7 @@ Na repetição com os arquivos desta branch a mediana passou de 52,1542 para 11,
 
 ### Fila de implementação proposta
 
-Cada linha é um PR independente ou uma série curta. V1 concluída dentro dos limites descritos acima. A1 concluída: `act` e `draw` recusam inteiro um lote com mais de 12 linhas, com zero despachos e erro explícito. Classificação da W1 concluída: letra de unidade (`C:\x`, `C:/x`, `D:arquivo`) é caminho local, não esquema de URL, em Python e no brain Rust; o cliente Windows ainda não tem lançador de apps, pastas ou arquivos. Não misturar as mudanças do cliente de bandeja ou do leitor L1 com estes ensaios.
+Cada linha é um PR independente ou uma série curta. V1 concluída dentro dos limites descritos acima. A1 concluída: `act` e `draw` recusam inteiro um lote com mais de 12 linhas, com zero despachos e erro explícito. Classificação da W1 concluída: letra de unidade (`C:\x`, `C:/x`, `D:arquivo`) é caminho local, não esquema de URL, em Python e no brain Rust; o cliente Windows ainda não tem lançador de apps, pastas ou arquivos. Linha 2, falha das tarefas: quando a tarefa de áudio, de quadros ou de eventos do [LiveAgent](../src/freefall/live/agent.py) termina sozinha (erro no socket do provedor, fluxo de eventos que acaba sem `closed`), o Live encerra uma única vez, com `live.state` `on: false` e o motivo em `error` e `last_error`, as chamadas de ferramenta em curso são canceladas e uma chamada que chegue depois nunca roda. Antes, o Live ficava ligado, surdo, cego ou sem agir, sem nenhum erro registrado. Separar silêncio de indisponibilidade da transcrição continua em aberto. Não misturar as mudanças do cliente de bandeja ou do leitor L1 com estes ensaios.
 
 | Ordem | Mudança | Teste que decide a entrega |
 | --- | --- | --- |

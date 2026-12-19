@@ -1731,6 +1731,90 @@ def test_act_and_draw_tell_the_model_the_batch_limit():
         assert f"at most {MAX_BATCH_LINES}" in lines["description"], name
 
 
+def _jpeg_frame(s, color="white"):
+    b = BytesIO()
+    Image.new("RGB", (1280, 831), color).save(b, "JPEG")
+    return Frame(b.getvalue(), 1280, 831, s.clock.now())
+
+
+@pytest.mark.parametrize("pump", ["audio", "frames", "events", "events_end"])
+def test_live_pump_failure_stops_the_session_once_with_reason(pump):
+    """Plan item 2 (P07/P08): a pump that dies (provider socket gone, broken
+    event stream) must not leave Live "on" but deaf, blind or unable to act."""
+
+    async def run():
+        s, _ = local_session()
+        s.emit = AsyncMock()
+        await s.live_start()
+        agent = s.live
+        backend = agent.backend
+        backend.close = AsyncMock(wraps=backend.close)
+        if pump == "audio":
+            backend.send_audio = AsyncMock(side_effect=ConnectionError("socket gone"))
+            agent.feed_audio(tone(0.04))
+        elif pump == "frames":
+            backend.send_frame = AsyncMock(side_effect=ConnectionError("socket gone"))
+            s.ring.push(_jpeg_frame(s))
+        else:
+
+            async def broken():
+                if pump == "events":
+                    raise ConnectionError("stream broke")
+                return
+                yield
+
+            agent.loops[0].cancel()
+            backend.events = broken
+            agent.loops[0] = asyncio.create_task(agent._events(), name="live-events")
+            agent.loops[0].add_done_callback(agent._pump_ended)
+        try:
+            await asyncio.wait_for(agent._wait_failing(), 3)
+            assert s.live is None and agent.closed
+            assert all(t.done() for t in agent.loops)
+            backend.close.assert_awaited_once()
+            states = [c.kwargs for c in s.emit.await_args_list if c.args[0] == "live.state"]
+            assert [st["on"] for st in states] == [True, False]
+            name = "events" if pump.startswith("events") else pump
+            assert states[-1]["error"].startswith(f"live stopped: {name}:")
+            assert s.last_error == states[-1]["error"]
+            assert any("live pump failed" in e for e in agent.metrics.errors)
+            # No late action: a tool call queued after the failure never runs.
+            await backend.q.put(LiveEvent("tool_call", call_id="late", name="act", args={"lines": ["click 1 1"]}))
+            await asyncio.sleep(0.05)
+            assert not agent.tasks and "late" not in agent._tool_tasks
+            await s.live_stop()  # a later client stop does not notify again
+            assert len([c for c in s.emit.await_args_list if c.args[0] == "live.state"]) == 2
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def test_live_normal_stop_and_concurrent_failure_do_not_double_stop():
+    async def run():
+        s, _ = local_session()
+        s.emit = AsyncMock()
+        await s.live_start()
+        agent = s.live
+        agent.backend.send_audio = AsyncMock(side_effect=ConnectionError("socket gone"))
+        agent.feed_audio(tone(0.04))
+        try:
+            await asyncio.gather(s.live_stop(), asyncio.sleep(0))
+            await asyncio.sleep(0.05)
+            assert s.live is None and agent.closed
+            states = [c.kwargs for c in s.emit.await_args_list if c.args[0] == "live.state"]
+            assert [st["on"] for st in states] == [True, False]
+            # Restart works and the old agent cannot stop the new one.
+            await s.live_start()
+            new = s.live
+            await agent._stop_after_failure("audio: late")
+            assert s.live is new
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
 def _column(head_id="System.Size", cell_role="field", cell_id="System.Size", dx=0, dy=34):
     head = dict(n=1, role="button", title="Tamanho", id=head_id, x=837, y=136, w=80, h=25)
     cells = [

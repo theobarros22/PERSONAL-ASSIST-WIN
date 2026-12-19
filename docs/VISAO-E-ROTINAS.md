@@ -56,7 +56,7 @@ In the repeat run with the files on this branch, the median went from 52,1542 to
 
 ### Proposed implementation queue
 
-Each row is an independent PR or a short series. V1 is complete within the limits above. A1 is complete: `act` and `draw` refuse a batch over 12 lines as a whole, with zero dispatches and an explicit error. W1 classification is complete: a drive letter (`C:\x`, `C:/x`, `D:file`) is a local path, not a URL scheme, in Python and in the Rust brain; the Windows client still has no launcher for apps, folders or files. Do not mix tray client or L1 reader changes with these trials.
+Each row is an independent PR or a short series. V1 is complete within the limits above. A1 is complete: `act` and `draw` refuse a batch over 12 lines as a whole, with zero dispatches and an explicit error. W1 classification is complete: a drive letter (`C:\x`, `C:/x`, `D:file`) is a local path, not a URL scheme, in Python and in the Rust brain; the Windows client still has no launcher for apps, folders or files. Row 2, pump failures: when the audio, frame or event task of [LiveAgent](../src/freefall/live/agent.py) ends on its own (a provider socket error, an event stream that stops without `closed`), Live ends once, with `live.state` `on: false` and the reason in `error` and `last_error`, the running tool calls are cancelled and a tool call that arrives afterwards never runs. Before, Live stayed on, deaf, blind or unable to act, with no error recorded. Separating silence from an unavailable transcription is still open. Do not mix tray client or L1 reader changes with these trials.
 
 | Order | Change | Test that decides delivery |
 | --- | --- | --- |
