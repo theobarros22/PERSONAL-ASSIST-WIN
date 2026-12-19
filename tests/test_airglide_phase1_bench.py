@@ -75,10 +75,10 @@ REQUIRED_CATEGORIES = frozenset(
 )
 
 
-def _make_frame_packet(seq: int = FRAME_SEQ) -> bytes:
+def _make_frame_packet(seq: int = FRAME_SEQ, color: str = "white", ts: float = 0.5) -> bytes:
     buf = BytesIO()
-    Image.new("RGB", (FRAME_W, FRAME_H), "white").save(buf, "JPEG")
-    return HEADER.pack(1, 0.5, seq) + buf.getvalue()
+    Image.new("RGB", (FRAME_W, FRAME_H), color).save(buf, "JPEG")
+    return HEADER.pack(1, ts, seq) + buf.getvalue()
 
 
 FRAME_PACKET = _make_frame_packet(FRAME_SEQ)
@@ -291,6 +291,13 @@ async def run_case_via_session(case: dict) -> dict:
                                     "computer.command.results",
                                     results=[dict(cmd_id=cmd["cmd_id"], at=1, ok=True)],
                                 )
+                                if cmd["line"].startswith("scroll "):
+                                    # The simulated page moves: an instant scroll
+                                    # counts as done only when a changed frame
+                                    # follows (upstream freefall 7b05b12).
+                                    seq = session.ring.seq + 1
+                                    await ws.send(_make_frame_packet(seq, color="gray", ts=1.0 + seq))
+                                    await _send(ws, "media.frame.meta", seq=seq, display=DISPLAY_CFG["id"])
                         elif kind == "error":
                             errors.append(data)
                             if data.get("code") == "bad_event":
